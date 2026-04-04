@@ -1,0 +1,291 @@
+// import 'dart:async';
+
+import '/custom_widgets/box_shadow_widget.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+// import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../constants/constants.dart';
+import '../../../custom_widgets/budget.dart';
+import '../../../custom_widgets/custom_backup_restore_widget.dart';
+import '../../../custom_widgets/custom_wallet.dart';
+import '../../../custom_widgets/dual_indicators.dart';
+import '../../../custom_widgets/home_icons.dart';
+import '../../../user_authentication/ui/login.dart';
+import '../../bloc/home_bloc.dart';
+import 'setup_page.dart';
+import 'second-validation.dart';
+import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'dart:io';
+import 'package:intl/intl.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final HomeBloc homeBloc = HomeBloc();
+  // Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    homeBloc.add(OnPageLoadEvents());
+  }
+
+  // Future<void> _runTask() async {
+  //   final prefs = await SharedPreferences.getInstance();
+  //   final token = prefs.getString('token');
+
+  //   final hasRun = prefs.getBool('runTask$token') ?? false;
+  //   final now = DateTime.now();
+  //   final taskTime = DateTime(now.year, now.month, now.day, 17, 30, 0);
+
+  //   if (hasRun || prefs.getString("account_key$token") == null) {
+  //     // If the task has already been run, do nothing
+  //     return;
+  //   }
+
+  //   if (now.isAfter(taskTime) || now.isAtSameMomentAs(taskTime)) {
+  //     await _executeTask(prefs);
+  //   } else {
+  //     final durationUntilTask = taskTime.difference(now);
+  //     Future.delayed(durationUntilTask, () async {
+  //       await _executeTask(prefs);
+  //     });
+  //   }
+  // }
+
+  // Future<void> _executeTask(SharedPreferences prefs) async {
+  //   await Firebase.initializeApp();
+  //   homeBloc.add(OnBackupData());
+  //   final token = prefs.getString('token');
+
+  //   await prefs.setBool('runTask$token', true);
+  // }
+
+  @override
+  void dispose() {
+    // _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Size screenSize = MediaQuery.of(context).size;
+    return BlocListener<HomeBloc, HomeState>(
+      bloc: homeBloc,
+      listener: (context, state) {
+        if (state.uuid.isEmpty) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (context) => const Login()),
+          );
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          centerTitle: true,
+          automaticallyImplyLeading: false,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: BoxShadowWidget(
+                boxShadowChild: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 5),
+                  width: screenSize.width / 3,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Icon(Icons.account_circle_rounded, color: primaryColor),
+                      BlocBuilder<HomeBloc, HomeState>(
+                        bloc: homeBloc,
+                        builder: (context, state) {
+                          return Text(
+                            state.firstName,
+                            style: TextStyle(
+                              color: primaryColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: () {
+                          homeBloc.add(Logout());
+                        },
+                        child: Icon(
+                          Icons.power_settings_new_sharp,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          title: Row(
+            children: [
+              const SizedBox(width: 5),
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: Image.asset(
+                  "assets/images/logo.png",
+                  color: primaryColor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                "Expense Diaries".toUpperCase(),
+                style: TextStyle(
+                  color: primaryColor,
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: () async {
+                homeBloc.add(OnPageLoadEvents());
+              },
+              child: SingleChildScrollView(
+                child: SafeArea(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 20,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wallet(homeBloc: homeBloc),
+                        const SizedBox(height: 30),
+                        BlocBuilder<HomeBloc, HomeState>(
+                          bloc: homeBloc,
+                          builder: (context, state) {
+                            return IconRowWidget(
+                              homeBloc: homeBloc,
+                              icons: state.icons,
+                            );
+                          },
+                        ),
+                        Divider(color: grey, thickness: 2),
+                        Budget(homeBloc: homeBloc),
+                        Divider(color: grey, thickness: 2),
+                        BlocBuilder<HomeBloc, HomeState>(
+                          bloc: homeBloc,
+                          builder: (context, state) {
+                            return DualIndicators(
+                              heading: "CASH FLOW",
+                              firstIndicatorValue: state.cashFlowEarnedValue,
+                              secondIndicatorValue: state.cashFlowSpentValue,
+                              firstValue:
+                                  state.expenseValue + state.balanceValue,
+                              secondValue: state.expenseValue,
+                            );
+                          },
+                        ),
+                        GestureDetector(
+                          onTap: () async {
+                            await Firebase.initializeApp();
+                            homeBloc.add(OnBackupData());
+                          },
+                          child: const CustomBackupRestoreWidget(
+                            heading: 'backup',
+                            imagePath: 'backup',
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () async {
+                            await Firebase.initializeApp();
+                            homeBloc.add(OnRestoreData());
+                          },
+                          child: const CustomBackupRestoreWidget(
+                            heading: 'restore',
+                            imagePath: 'restore',
+                          ),
+                        ),
+                        // Excel Download Button (calls bloc event)
+                        GestureDetector(
+                          onTap: () async {
+                            homeBloc.add(OnExportExcelData());
+                          },
+                          child: const CustomBackupRestoreWidget(
+                            heading: 'Download',
+                            iconData: Icons.file_download,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            BlocConsumer<HomeBloc, HomeState>(
+              bloc: homeBloc,
+              listener: (context, state) {
+                if (state.status == 'error' || state.status == 'success') {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: state.status == 'success'
+                          ? successGreen
+                          : errorRed,
+                      content: Text(state.message),
+                    ),
+                  );
+                  homeBloc.add(OnChangedStatus(status: 'initial'));
+                }
+              },
+              builder: (context, state) {
+                if (state.status == 'loading') {
+                  return Container(
+                    color: Colors.black.withOpacity(0.8),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 100,
+                          height: 100,
+                          child: CircularProgressIndicator(
+                            color: white,
+                            strokeCap: StrokeCap.round,
+                            strokeWidth: 7,
+                          ),
+                        ),
+                        const SizedBox(height: 50),
+                        Text(
+                          state.message,
+                          style: TextStyle(
+                            color: white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                } else {
+                  return Container();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
