@@ -110,6 +110,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<ShowPayablesReceivablesEvent>(showPayablesReceivablesEvent);
     on<RemovePayableEvent>(removePayableEvent);
     on<RemoveReceivableEvent>(removeReceivableEvent);
+
+    // third-party funds
+    on<ShowThirdPartyFundsEvent>(showThirdPartyFundsEvent);
+    on<AddThirdPartyFundEvent>(addThirdPartyFundEvent);
+    on<ReturnThirdPartyFundEvent>(returnThirdPartyFundEvent);
+    on<AddThirdPartyExpenseEvent>(addThirdPartyExpenseEvent);
+    on<RemoveThirdPartyLedgerEntryEvent>(removeThirdPartyLedgerEntryEvent);
+    on<RemoveThirdPartyPersonEvent>(removeThirdPartyPersonEvent);
   }
 
   String _string(dynamic value, {String fallback = ''}) {
@@ -772,6 +780,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       add(ShowAccountsEvent());
       add(ShowPayablesReceivablesEvent());
       add(ShowCardsList());
+      add(ShowThirdPartyFundsEvent());
     } catch (e, st) {
       debugPrint('$e\n$st');
     }
@@ -1351,11 +1360,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         List<Map<String, dynamic>> cardsList = await retrieveList(
           'cards_key_${state.uuid}',
         );
+        List<Map<String, dynamic>> thirdPartyLedger = await retrieveList(
+          'third_party_ledger_key_${state.uuid}',
+        );
 
         if (accountsList.isEmpty &&
             expenseList.isEmpty &&
             savingsList.isEmpty &&
-            cardsList.isEmpty) {
+            cardsList.isEmpty &&
+            thirdPartyLedger.isEmpty) {
           emit(
             state.copyWith(status: 'error', message: 'Nothing to Backup .... '),
           );
@@ -1399,6 +1412,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           }
         }
 
+        if (thirdPartyLedger.isNotEmpty) {
+          await deleteCollection('backup_third_party_ledger_key_${state.uuid}');
+          for (var entry in thirdPartyLedger) {
+            await firestore
+                .collection('backup_third_party_ledger_key_${state.uuid}')
+                .add(entry);
+          }
+        }
+
         emit(
           state.copyWith(
             status: 'success',
@@ -1423,6 +1445,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       String expensesCollection = 'backup_expenses_key_${state.uuid}';
       String savingsCollection = 'backup_savings_key_${state.uuid}';
       String cardsCollection = 'backup_cards_key_${state.uuid}';
+      String thirdPartyCollection =
+          'backup_third_party_ledger_key_${state.uuid}';
 
       QuerySnapshot accountsSnapshot = await firestore
           .collection(accountsCollection)
@@ -1436,11 +1460,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       QuerySnapshot cardsSnapshot = await firestore
           .collection(cardsCollection)
           .get();
+      QuerySnapshot thirdPartySnapshot = await firestore
+          .collection(thirdPartyCollection)
+          .get();
 
       if (accountsSnapshot.docs.isEmpty &&
           expensesSnapshot.docs.isEmpty &&
           savingsSnapshot.docs.isEmpty &&
-          cardsSnapshot.docs.isEmpty) {
+          cardsSnapshot.docs.isEmpty &&
+          thirdPartySnapshot.docs.isEmpty) {
         return 'No Data Found';
       } else {
         return '';
@@ -1472,6 +1500,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       String expensesCollection = 'backup_expenses_key_${state.uuid}';
       String savingsCollection = 'backup_savings_key_${state.uuid}';
       String cardsCollection = 'backup_cards_key_${state.uuid}';
+      String thirdPartyCollection =
+          'backup_third_party_ledger_key_${state.uuid}';
 
       QuerySnapshot accountsSnapshot = await firestore
           .collection(accountsCollection)
@@ -1485,6 +1515,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       QuerySnapshot cardsSnapshot = await firestore
           .collection(cardsCollection)
           .get();
+      QuerySnapshot thirdPartySnapshot = await firestore
+          .collection(thirdPartyCollection)
+          .get();
 
       List<Map<String, dynamic>> accountsList = accountsSnapshot.docs
           .map((doc) => doc.data() as Map<String, dynamic>)
@@ -1496,6 +1529,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           .map((doc) => doc.data() as Map<String, dynamic>)
           .toList();
       List<Map<String, dynamic>> cardsList = cardsSnapshot.docs
+          .map((doc) => doc.data() as Map<String, dynamic>)
+          .toList();
+      List<Map<String, dynamic>> thirdPartyLedger = thirdPartySnapshot.docs
           .map((doc) => doc.data() as Map<String, dynamic>)
           .toList();
 
@@ -1512,6 +1548,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       if (prefs.containsKey('cards_key_${state.uuid}')) {
         await prefs.remove('cards_key_${state.uuid}');
       }
+      if (prefs.containsKey('third_party_ledger_key_${state.uuid}')) {
+        await prefs.remove('third_party_ledger_key_${state.uuid}');
+      }
 
       print("before : ${accountsList.length}");
 
@@ -1526,6 +1565,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       }
       if (cardsList.isNotEmpty) {
         await storeList(cardsList, "cards_key_${state.uuid}");
+      }
+      if (thirdPartyLedger.isNotEmpty) {
+        final normalized = _recalculateThirdPartyLedgerBalances(thirdPartyLedger);
+        await storeList(normalized, "third_party_ledger_key_${state.uuid}");
       }
 
       emit(
@@ -1843,6 +1886,289 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     await storeList(updatedReceivables, 'receivable_key${state.uuid}');
     emit(state.copyWith(accountsReceivable: updatedReceivables));
+  }
+
+  List<Map<String, dynamic>> _aggregateThirdPartyPeople(
+    List<Map<String, dynamic>> ledger,
+  ) {
+    final Map<String, Map<String, dynamic>> byPerson = {};
+    for (final entry in ledger) {
+      final person = _mapString(entry, 'person');
+      if (person.isEmpty) continue;
+      final type = _mapString(entry, 'type');
+      final amount = _mapInt(entry, 'amount');
+
+      final existing = byPerson.putIfAbsent(person, () {
+        return {
+          'name': person,
+          'received': 0,
+          'spent': 0,
+          'returned': 0,
+          'balance': 0,
+        };
+      });
+
+      if (type == 'fund_in') {
+        existing['received'] = (existing['received'] as int) + amount;
+        existing['balance'] = (existing['balance'] as int) + amount;
+      } else if (type == 'expense') {
+        existing['spent'] = (existing['spent'] as int) + amount;
+        existing['balance'] = (existing['balance'] as int) - amount;
+      } else if (type == 'fund_out') {
+        existing['returned'] = (existing['returned'] as int) + amount;
+        existing['balance'] = (existing['balance'] as int) - amount;
+      }
+    }
+
+    final list = byPerson.values.toList();
+    list.sort(
+      (a, b) => _mapString(a, 'name').compareTo(_mapString(b, 'name')),
+    );
+    return list;
+  }
+
+  int _thirdPartyBalanceFor(
+    List<Map<String, dynamic>> aggregated,
+    String person,
+  ) {
+    final item = aggregated.firstWhere(
+      (p) => _mapString(p, 'name') == person,
+      orElse: () => {},
+    );
+    return item.isEmpty ? 0 : _mapInt(item, 'balance');
+  }
+
+  DateTime _safeParseDateTime(String date, String time) {
+    try {
+      return DateFormat('dd-MMMM-yyyy hh:mm a').parse('$date $time');
+    } catch (_) {
+      return DateTime.fromMillisecondsSinceEpoch(0);
+    }
+  }
+
+  List<Map<String, dynamic>> _recalculateThirdPartyLedgerBalances(
+    List<Map<String, dynamic>> ledger,
+  ) {
+    final copies = ledger.map((e) => Map<String, dynamic>.from(e)).toList();
+    final Map<String, List<int>> indexesByPerson = {};
+    for (int i = 0; i < copies.length; i++) {
+      final person = _mapString(copies[i], 'person');
+      if (person.isEmpty) continue;
+      (indexesByPerson[person] ??= []).add(i);
+    }
+
+    for (final entry in indexesByPerson.entries) {
+      final indexes = entry.value;
+      indexes.sort((a, b) {
+        final aDate = _mapString(copies[a], 'date');
+        final aTime = _mapString(copies[a], 'time');
+        final bDate = _mapString(copies[b], 'date');
+        final bTime = _mapString(copies[b], 'time');
+        return _safeParseDateTime(aDate, aTime)
+            .compareTo(_safeParseDateTime(bDate, bTime));
+      });
+
+      int running = 0;
+      for (final idx in indexes) {
+        final type = _mapString(copies[idx], 'type');
+        final amount = _mapInt(copies[idx], 'amount');
+        if (type == 'fund_in') {
+          running += amount;
+        } else if (type == 'expense' || type == 'fund_out') {
+          running -= amount;
+        }
+        copies[idx]['balance'] = running;
+      }
+    }
+
+    return copies;
+  }
+
+  FutureOr<void> showThirdPartyFundsEvent(
+    ShowThirdPartyFundsEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) {
+      emit(state.copyWith(thirdPartyLedger: [], aggregatedThirdPartyPeople: []));
+      return;
+    }
+    final raw = await retrieveList('third_party_ledger_key_${state.uuid}');
+    final ledger = _recalculateThirdPartyLedgerBalances(raw);
+    final aggregated = _aggregateThirdPartyPeople(ledger);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: ledger,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
+  FutureOr<void> addThirdPartyFundEvent(
+    AddThirdPartyFundEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final person = event.person.trim();
+    if (person.isEmpty || event.amount <= 0) return;
+
+    final DateTime currentDateTime = DateTime.now();
+    final String date = (event.date != null && event.date!.trim().isNotEmpty)
+        ? event.date!.trim()
+        : DateFormat('dd-MMMM-yyyy').format(currentDateTime);
+    final String time = DateFormat('hh:mm a').format(currentDateTime);
+
+    final currentBalance =
+        _thirdPartyBalanceFor(state.aggregatedThirdPartyPeople, person);
+    final entry = {
+      'person': person,
+      'type': 'fund_in',
+      'amount': event.amount,
+      'title': event.title.trim().isEmpty ? 'Received' : event.title.trim(),
+      'category': '',
+      'date': date,
+      'time': time,
+    };
+
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..add(entry);
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
+  FutureOr<void> returnThirdPartyFundEvent(
+    ReturnThirdPartyFundEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final person = event.person.trim();
+    if (person.isEmpty || event.amount <= 0) return;
+
+    final currentBalance =
+        _thirdPartyBalanceFor(state.aggregatedThirdPartyPeople, person);
+    if (currentBalance < event.amount) return;
+
+    final DateTime currentDateTime = DateTime.now();
+    final String date = (event.date != null && event.date!.trim().isNotEmpty)
+        ? event.date!.trim()
+        : DateFormat('dd-MMMM-yyyy').format(currentDateTime);
+    final String time = DateFormat('hh:mm a').format(currentDateTime);
+
+    final entry = {
+      'person': person,
+      'type': 'fund_out',
+      'amount': event.amount,
+      'title': event.title.trim().isEmpty ? 'Returned' : event.title.trim(),
+      'category': '',
+      'date': date,
+      'time': time,
+    };
+
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..add(entry);
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
+  FutureOr<void> addThirdPartyExpenseEvent(
+    AddThirdPartyExpenseEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final person = event.person.trim();
+    if (person.isEmpty || event.amount <= 0) return;
+
+    final currentBalance =
+        _thirdPartyBalanceFor(state.aggregatedThirdPartyPeople, person);
+    if (currentBalance < event.amount) return;
+
+    final DateTime currentDateTime = DateTime.now();
+    final String date = (event.date != null && event.date!.trim().isNotEmpty)
+        ? event.date!.trim()
+        : DateFormat('dd-MMMM-yyyy').format(currentDateTime);
+    final String time = DateFormat('hh:mm a').format(currentDateTime);
+
+    final entry = {
+      'person': person,
+      'type': 'expense',
+      'amount': event.amount,
+      'title': event.title.trim(),
+      'category': event.category.trim(),
+      'date': date,
+      'time': time,
+    };
+
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..add(entry);
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
+  FutureOr<void> removeThirdPartyLedgerEntryEvent(
+    RemoveThirdPartyLedgerEntryEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..removeWhere(
+        (e) =>
+            _mapString(e, 'person') == _mapString(event.entry, 'person') &&
+            _mapString(e, 'type') == _mapString(event.entry, 'type') &&
+            _mapInt(e, 'amount') == _mapInt(event.entry, 'amount') &&
+            _mapString(e, 'date') == _mapString(event.entry, 'date') &&
+            _mapString(e, 'time') == _mapString(event.entry, 'time') &&
+            _mapString(e, 'title') == _mapString(event.entry, 'title') &&
+            _mapString(e, 'category') == _mapString(event.entry, 'category'),
+      );
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
+  FutureOr<void> removeThirdPartyPersonEvent(
+    RemoveThirdPartyPersonEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final person = event.person.trim();
+    if (person.isEmpty) return;
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..removeWhere((e) => _mapString(e, 'person') == person);
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
   }
 
   FutureOr<void> _onInitSearchPage(

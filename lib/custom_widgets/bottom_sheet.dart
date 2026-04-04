@@ -6,6 +6,7 @@ class AddAccountBottomSheet extends StatefulWidget {
   final Function(Map<String, dynamic>) onAddAccount;
   final Function(Map<String, dynamic>) onAddPayable;
   final Function(Map<String, dynamic>) onAddReceivable;
+  final Function(String person, int amount, String title) onAddThirdPartyFund;
   final List<Map<String, dynamic>> accountsList;
 
   const AddAccountBottomSheet({
@@ -13,6 +14,7 @@ class AddAccountBottomSheet extends StatefulWidget {
     required this.onAddAccount,
     required this.onAddPayable,
     required this.onAddReceivable,
+    required this.onAddThirdPartyFund,
     required this.accountsList,
   }) : super(key: key);
 
@@ -81,6 +83,12 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           "time": time,
         });
       }
+    } else if (selectedType == 'third_party') {
+      final person = nameController.text.trim();
+      final amount = int.tryParse(amountController.text) ?? 0;
+      if (person.isNotEmpty && amount > 0) {
+        widget.onAddThirdPartyFund(person, amount, titleController.text.trim());
+      }
     }
   }
 
@@ -113,6 +121,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                   _buildTypeButton('payable', 'Payable'),
                   const SizedBox(width: 8),
                   _buildTypeButton('receivable', 'Receivable'),
+                  const SizedBox(width: 8),
+                  _buildTypeButton('third_party', 'Third Party'),
                 ],
               ),
             ),
@@ -149,6 +159,30 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 controller: titleController,
                 decoration: const InputDecoration(
                   labelText: 'Title',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ] else if (selectedType == 'third_party') ...[
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Person Name',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Title (optional)',
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 12,

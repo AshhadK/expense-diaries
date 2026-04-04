@@ -8,8 +8,6 @@ class UserAuthState {
   final String status;
   final bool isAlternateLogin;
   final bool savedEmailPassword;
-  final bool hasToken;
-  final bool hasEPIN;
   final bool isConnected;
   final String fullName;
 
@@ -23,8 +21,6 @@ class UserAuthState {
       this.isConnected = false,
       this.isAlternateLogin = false,
       this.savedEmailPassword = false,
-      this.hasToken = false,
-      this.hasEPIN = false,
       this.userList = const [],
       this.fullName = '',
       this.status = ''});
@@ -38,8 +34,6 @@ class UserAuthState {
       String? status,
       String? fullName,
       bool? savedEmailPassword,
-      bool? hasToken,
-      bool? hasEPIN,
       bool? isAlternateLogin,
       bool? isConnected}) {
     return UserAuthState(
@@ -52,8 +46,6 @@ class UserAuthState {
         isConnected: isConnected ?? this.isConnected,
         fullName: fullName ?? this.fullName,
         savedEmailPassword: savedEmailPassword ?? this.savedEmailPassword,
-        hasToken: hasToken ?? this.hasToken,
-        hasEPIN: hasEPIN ?? this.hasEPIN,
         userList: userList ?? this.userList);
   }
 }

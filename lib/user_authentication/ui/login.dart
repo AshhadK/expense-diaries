@@ -443,7 +443,7 @@ class MyButton extends StatelessWidget {
               duration: const Duration(milliseconds: 1000),
             ),
           );
-        } else if (state.status == 'success') {
+        } else if (state.status == 'success' && state.token.isNotEmpty) {
           controllerEmail.clear();
           userAuthBloc.add(const OnChangedEmailEvent(email: ''));
           controllerPassword.clear();

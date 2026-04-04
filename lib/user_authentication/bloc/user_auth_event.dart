@@ -39,28 +39,13 @@ class OnChangedAlternateLoginEvent extends UserAuthEvent {
 
 class LoginAuthViaBiometrics extends UserAuthEvent {}
 
-class LoadEPINStatus extends UserAuthEvent {}
-
-class LoginAuthViaEPIN extends UserAuthEvent {
-  final String pin;
-  const LoginAuthViaEPIN({required this.pin});
-}
-
-class SetEPINForCurrentUser extends UserAuthEvent {
-  final String pin;
-  const SetEPINForCurrentUser({required this.pin});
-}
-
 class SuccessSignupEvent extends UserAuthEvent {}
 
 class ResetCredentials extends UserAuthEvent {}
 
 class FetchAuthList extends UserAuthEvent {}
 
-class SignupAuthEvent extends UserAuthEvent {
-  final String? pin;
-  const SignupAuthEvent({this.pin});
-}
+class SignupAuthEvent extends UserAuthEvent {}
 
 class LoginAuthEvent extends UserAuthEvent {}
 

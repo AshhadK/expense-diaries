@@ -65,6 +65,8 @@ class HomeState {
   final int itemsPerPage;
   final List<Map<String, dynamic>> accountsPayable;
   final List<Map<String, dynamic>> accountsReceivable;
+  final List<Map<String, dynamic>> thirdPartyLedger;
+  final List<Map<String, dynamic>> aggregatedThirdPartyPeople;
   HomeState({
     this.currentPage = 0,
     this.searchCategory = 'All',
@@ -88,6 +90,8 @@ class HomeState {
     this.searchResults = const [],
     this.accountsPayable = const [],
     this.accountsReceivable = const [],
+    this.thirdPartyLedger = const [],
+    this.aggregatedThirdPartyPeople = const [],
     this.hasSearched = false,
     this.expenseDates = '',
     this.cashFlowEarnedValue = 0.0,
@@ -303,6 +307,8 @@ class HomeState {
     List<Map<String, dynamic>>? filteredExpenseList,
     List<Map<String, dynamic>>? accountsPayable,
     List<Map<String, dynamic>>? accountsReceivable,
+    List<Map<String, dynamic>>? thirdPartyLedger,
+    List<Map<String, dynamic>>? aggregatedThirdPartyPeople,
     List<Map<String, dynamic>>? savingsList,
     List<Map<String, dynamic>>? cardsList,
     List<Map<String, dynamic>>? aggregatedInvestmentList,
@@ -360,6 +366,9 @@ class HomeState {
       savingsList: savingsList ?? this.savingsList,
       accountsPayable: accountsPayable ?? this.accountsPayable,
       accountsReceivable: accountsReceivable ?? this.accountsReceivable,
+      thirdPartyLedger: thirdPartyLedger ?? this.thirdPartyLedger,
+      aggregatedThirdPartyPeople:
+          aggregatedThirdPartyPeople ?? this.aggregatedThirdPartyPeople,
       filteredExpenseList: filteredExpenseList ?? this.filteredExpenseList,
       filterOptionsList: filterOptionsList ?? this.filterOptionsList,
       filterSelectedOption: filterSelectedOption ?? this.filterSelectedOption,

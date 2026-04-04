@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:bloc/bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:crypto/crypto.dart';
 import '../../auth/auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,10 +20,7 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     on<OnChangedStatus>(onChangedStatus);
     on<SignupAuthEvent>(signupAuthEvent);
     on<IsSavedEmailPassword>(isSavedEmailPassword);
-    on<LoadEPINStatus>(loadEPINStatus);
     on<LoginAuthViaBiometrics>(loginAuthViaBiometrics);
-    on<LoginAuthViaEPIN>(loginAuthViaEPIN);
-    on<SetEPINForCurrentUser>(setEPINForCurrentUser);
     on<LoginAuthEvent>(loginAuthEvent);
     on<FetchAuthList>(fetchAuthList);
     on<ResetCredentials>(resetCredentials);
@@ -76,15 +72,6 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     String token = base64Encode(utf8.encode(combined));
 
     return token;
-  }
-
-  String _hashPin(String token, String pin) {
-    final bytes = utf8.encode('$token|$pin');
-    return sha256.convert(bytes).toString();
-  }
-
-  bool _isValidPin(String pin) {
-    return RegExp(r'^\d{4}$').hasMatch(pin);
   }
 
   FutureOr<void> onChangedStatus(
@@ -142,151 +129,8 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
         await Future.delayed(const Duration(milliseconds: 1500));
         // Update state to success status
         emit(state.copyWith(status: 'success', token: token));
-        await prefs.setBool('savedAndAuth', true);
-      } else {
-        emit(
-          state.copyWith(
-            status: 'error',
-            message: 'Biometric authentication failed',
-          ),
-        );
-        await prefs.setBool('savedAndAuth', false);
       }
-    } catch (e) {
-      emit(state.copyWith(status: 'error', message: e.toString()));
-    }
-  }
-
-  Future<void> loadEPINStatus(
-    LoadEPINStatus event,
-    Emitter<UserAuthState> emit,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-    if (token == null || token.isEmpty) {
-      emit(state.copyWith(hasToken: false, hasEPIN: false));
-      return;
-    }
-    final userList = await retrieveList("key-user-credentials");
-    final user = userList.firstWhere(
-      (u) => (u['token']?.toString() ?? '') == token,
-      orElse: () => {},
-    );
-    final pinHash = user['pinHash']?.toString() ?? '';
-    emit(state.copyWith(hasToken: true, hasEPIN: pinHash.isNotEmpty));
-  }
-
-  Future<void> loginAuthViaEPIN(
-    LoginAuthViaEPIN event,
-    Emitter<UserAuthState> emit,
-  ) async {
-    try {
-      final pin = event.pin.trim();
-      if (!_isValidPin(pin)) {
-        emit(state.copyWith(status: 'error', message: 'Enter 4 digit ePIN'));
-        return;
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
-      if (token == null || token.isEmpty) {
-        emit(
-          state.copyWith(
-            status: 'error',
-            message: 'Login with email/password first',
-          ),
-        );
-        return;
-      }
-
-      final userList = await retrieveList("key-user-credentials");
-      final user = userList.firstWhere(
-        (u) => (u['token']?.toString() ?? '') == token,
-        orElse: () => {},
-      );
-      final storedHash = user['pinHash']?.toString() ?? '';
-      if (storedHash.isEmpty) {
-        emit(
-          state.copyWith(
-            status: 'error',
-            message: 'Set ePIN first',
-          ),
-        );
-        emit(state.copyWith(hasToken: true, hasEPIN: false));
-        return;
-      }
-
-      final inputHash = _hashPin(token, pin);
-      if (inputHash != storedHash) {
-        emit(state.copyWith(status: 'error', message: 'Incorrect ePIN'));
-        return;
-      }
-
-      emit(
-        state.copyWith(status: 'authenticating', message: "Authenticating..."),
-      );
-      await Future.delayed(const Duration(milliseconds: 900));
-      emit(state.copyWith(status: 'success', token: token));
-    } catch (e) {
-      emit(state.copyWith(status: 'error', message: e.toString()));
-    }
-  }
-
-  Future<void> setEPINForCurrentUser(
-    SetEPINForCurrentUser event,
-    Emitter<UserAuthState> emit,
-  ) async {
-    try {
-      final pin = event.pin.trim();
-      if (!_isValidPin(pin)) {
-        emit(state.copyWith(status: 'error', message: 'Enter 4 digit ePIN'));
-        return;
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
-      if (token == null || token.isEmpty) {
-        emit(
-          state.copyWith(
-            status: 'error',
-            message: 'Login with email/password first',
-          ),
-        );
-        return;
-      }
-
-      final userList = await retrieveList("key-user-credentials");
-      final index = userList.indexWhere(
-        (u) => (u['token']?.toString() ?? '') == token,
-      );
-      if (index == -1) {
-        emit(state.copyWith(status: 'error', message: 'User not found'));
-        return;
-      }
-
-      final pinHash = _hashPin(token, pin);
-      userList[index]['pinHash'] = pinHash;
-      await storeList(userList, "key-user-credentials");
-
-      try {
-        final firestore = FirebaseFirestore.instance;
-        final snapshot = await firestore
-            .collection('key-user-credentials')
-            .where('token', isEqualTo: token)
-            .get();
-        for (final doc in snapshot.docs) {
-          await doc.reference.update({'pinHash': pinHash});
-        }
-      } catch (_) {}
-
-      emit(
-        state.copyWith(
-          status: 'success',
-          token: token,
-          hasToken: true,
-          hasEPIN: true,
-        ),
-      );
+      prefs.setBool('savedAndAuth', true);
     } catch (e) {
       emit(state.copyWith(status: 'error', message: e.toString()));
     }
@@ -321,19 +165,6 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
       "password": state.password,
       "token": token,
     };
-    final pin = event.pin?.trim() ?? '';
-    if (pin.isNotEmpty) {
-      if (!_isValidPin(pin)) {
-        emit(
-          state.copyWith(
-            status: 'error',
-            message: 'ePIN must be 4 digits',
-          ),
-        );
-        return;
-      }
-      userData['pinHash'] = _hashPin(token, pin);
-    }
     final updatedCredentialsList =
         List<Map<String, dynamic>>.from(state.userList)..add(userData);
     await storeList(updatedCredentialsList, "key-user-credentials");
@@ -524,11 +355,11 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     bool? isConnected = await connectionStatus();
     if (isConnected) {
       try {
-        List<Map<String, dynamic>> firebaseUserList = [];
+        List<Map<String, dynamic>> firebaseUserList = await firebaseList();
         List<Map<String, dynamic>> userList = state.userList;
 
         if (firebaseUserList.isEmpty && userList.isEmpty) {
-          emit(state.copyWith(status: 'success', message: 'Create An Account'));
+          emit(state.copyWith(status: 'initial', message: 'Create An Account'));
           return;
         } else if (firebaseUserList.isNotEmpty) {
           if (prefs.containsKey("key-user-credentials")) {

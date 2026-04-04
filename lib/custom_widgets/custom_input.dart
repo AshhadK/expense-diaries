@@ -8,7 +8,7 @@ class CustomInput extends StatefulWidget {
   final String? hintText;
   final String? page;
   final Function(String) onChanged;
-  final Function onSubmitted;
+  final VoidCallback onSubmitted;
   final TextEditingController controller;
   final FocusNode focusNode;
   final TextInputAction textInputAction;
@@ -55,7 +55,7 @@ class _CustomInputState extends State<CustomInput> {
         ),
         TextField(
           controller: widget.controller,
-          onSubmitted: widget.onSubmitted(),
+          onSubmitted: (_) => widget.onSubmitted(),
           textInputAction: widget.textInputAction,
           focusNode: widget.focusNode,
           onChanged: (value) {

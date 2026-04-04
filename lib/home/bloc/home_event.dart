@@ -278,6 +278,59 @@ class RemoveReceivableEvent extends HomeEvent {
   RemoveReceivableEvent({required this.receivable});
 }
 
+class ShowThirdPartyFundsEvent extends HomeEvent {}
+
+class AddThirdPartyFundEvent extends HomeEvent {
+  final String person;
+  final int amount;
+  final String title;
+  final String? date;
+  AddThirdPartyFundEvent({
+    required this.person,
+    required this.amount,
+    this.title = '',
+    this.date,
+  });
+}
+
+class ReturnThirdPartyFundEvent extends HomeEvent {
+  final String person;
+  final int amount;
+  final String title;
+  final String? date;
+  ReturnThirdPartyFundEvent({
+    required this.person,
+    required this.amount,
+    this.title = '',
+    this.date,
+  });
+}
+
+class AddThirdPartyExpenseEvent extends HomeEvent {
+  final String person;
+  final int amount;
+  final String title;
+  final String category;
+  final String? date;
+  AddThirdPartyExpenseEvent({
+    required this.person,
+    required this.amount,
+    required this.title,
+    required this.category,
+    this.date,
+  });
+}
+
+class RemoveThirdPartyLedgerEntryEvent extends HomeEvent {
+  final Map<String, dynamic> entry;
+  RemoveThirdPartyLedgerEntryEvent({required this.entry});
+}
+
+class RemoveThirdPartyPersonEvent extends HomeEvent {
+  final String person;
+  RemoveThirdPartyPersonEvent({required this.person});
+}
+
 class LoadAccountsEvent extends HomeEvent {}
 
 class OnExportExcelData extends HomeEvent {}

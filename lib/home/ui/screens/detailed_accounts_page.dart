@@ -69,20 +69,73 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     return int.tryParse(raw?.toString() ?? '') ?? 0;
   }
 
+  int _currentAccountBalance(HomeState state, String name) {
+    final item = state.aggregatedAccountsList.firstWhere(
+      (a) => (a['name']?.toString() ?? '') == name,
+      orElse: () => {},
+    );
+    if (item.isEmpty) return 0;
+    final raw = item['amount'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
+  Map<String, Map<String, dynamic>> _accountSnapshot(HomeState state) {
+    final Map<String, Map<String, dynamic>> result = {};
+    for (final a in state.aggregatedAccountsList) {
+      final name = a['name']?.toString() ?? '';
+      if (name.isEmpty) continue;
+      final raw = a['amount'];
+      final int amount = raw is int
+          ? raw
+          : raw is num
+          ? raw.toInt()
+          : int.tryParse(raw?.toString() ?? '') ?? 0;
+      final logo = a['logo']?.toString() ?? '';
+      result[name] = {'balance': amount, 'logo': logo};
+    }
+    return result;
+  }
+
   List<Map<String, dynamic>> _externalDepositsAllTime(HomeState state) {
     final accounts = state.myAccounts;
     if (accounts.isEmpty) return [];
 
     final Map<String, Set<String>> negativeByKey = {};
+    final Set<String> deletedKeys = {};
     for (final tx in accounts) {
-      final amount = _txAmount(tx);
-      if (amount >= 0) continue;
       final dateString = tx['date']?.toString() ?? '';
       final timeString = tx['time']?.toString() ?? '';
       if (dateString.isEmpty || timeString.isEmpty) continue;
+      final accountName = tx['name']?.toString() ?? '';
+      final title = tx['title']?.toString() ?? '';
+      if (title == 'Deleted' && accountName.isNotEmpty) {
+        final deletedAmountRaw = tx['deleted_amount'];
+        final int deletedAmount = deletedAmountRaw is int
+            ? deletedAmountRaw
+            : deletedAmountRaw is num
+            ? deletedAmountRaw.toInt()
+            : int.tryParse(deletedAmountRaw?.toString() ?? '') ?? 0;
+        if (deletedAmount > 0) {
+          final key = '$dateString $timeString|$deletedAmount';
+          deletedKeys.add('$accountName|$key');
+        } else {
+          final amount = _txAmount(tx);
+          if (amount < 0) {
+            final absAmount = amount.abs();
+            final key = '$dateString $timeString|$absAmount';
+            deletedKeys.add('$accountName|$key');
+          }
+        }
+        continue;
+      }
+
+      final amount = _txAmount(tx);
+      if (amount >= 0) continue;
+      if (title == 'Deleted Adjustment') continue;
       final absAmount = amount.abs();
       final key = '$dateString $timeString|$absAmount';
-      final accountName = tx['name']?.toString() ?? '';
       (negativeByKey[key] ??= <String>{}).add(accountName);
     }
 
@@ -91,14 +144,20 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
       final amount = _txAmount(tx);
       if (amount <= 0) continue;
 
+      final title = tx['title']?.toString() ?? '';
+      if (title == 'Recovered') continue;
+
       final dateString = tx['date']?.toString() ?? '';
       final timeString = tx['time']?.toString() ?? '';
       if (dateString.isEmpty || timeString.isEmpty) continue;
 
       final key = '$dateString $timeString|$amount';
+      final accountName = tx['name']?.toString() ?? '';
+      if (accountName.isNotEmpty && deletedKeys.contains('$accountName|$key')) {
+        continue;
+      }
       final negativeAccounts = negativeByKey[key];
       if (negativeAccounts != null && negativeAccounts.isNotEmpty) {
-        final accountName = tx['name']?.toString() ?? '';
         final isInternalTransfer = negativeAccounts.any(
           (negAccount) => negAccount.isNotEmpty && negAccount != accountName,
         );
@@ -118,6 +177,144 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     });
 
     return deposits;
+  }
+
+  Future<bool> _confirmDeleteDeposit({
+    required HomeState state,
+    required Map<String, dynamic> tx,
+  }) async {
+    final name = tx['name']?.toString() ?? '';
+    final amount = _txAmount(tx);
+    if (name.isEmpty || amount <= 0) return false;
+
+    final accounts = _accountSnapshot(state);
+    int totalAvailable = 0;
+    for (final entry in accounts.values) {
+      final b = entry['balance'];
+      final int balance = b is int
+          ? b
+          : b is num
+          ? b.toInt()
+          : int.tryParse(b?.toString() ?? '') ?? 0;
+      if (balance > 0) totalAvailable += balance;
+    }
+    if (totalAvailable < amount) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: errorRed,
+          content: const Text('Insufficient total balance to delete this entry'),
+        ),
+      );
+      return false;
+    }
+
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: const Text('Delete Deposit'),
+              content: const Text('Do you want to delete this deposit entry?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            );
+          },
+        ) ??
+        false;
+    if (!ok) return false;
+
+    final dateString = tx['date']?.toString() ?? '';
+    final timeString = tx['time']?.toString() ?? '';
+    final originalLogo = tx['logo']?.toString() ?? '';
+
+    final Map<String, int> running = {};
+    for (final entry in accounts.entries) {
+      final b = entry.value['balance'];
+      final int balance = b is int
+          ? b
+          : b is num
+          ? b.toInt()
+          : int.tryParse(b?.toString() ?? '') ?? 0;
+      running[entry.key] = balance;
+    }
+
+    final candidates = running.entries
+        .where((e) => e.value > 0)
+        .map((e) => e.key)
+        .toList();
+    candidates.sort((a, b) {
+      if (a == name && b != name) return -1;
+      if (b == name && a != name) return 1;
+      final ba = running[a] ?? 0;
+      final bb = running[b] ?? 0;
+      if (ba != bb) return bb.compareTo(ba);
+      return a.compareTo(b);
+    });
+
+    int remaining = amount;
+    final List<Map<String, dynamic>> deductions = [];
+    for (final accName in candidates) {
+      if (remaining <= 0) break;
+      final bal = running[accName] ?? 0;
+      if (bal <= 0) continue;
+      final take = bal >= remaining ? remaining : bal;
+      remaining -= take;
+      running[accName] = bal - take;
+      deductions.add({'name': accName, 'amount': take});
+    }
+    if (remaining > 0) return false;
+
+    for (final d in deductions) {
+      final accName = d['name']?.toString() ?? '';
+      final takeRaw = d['amount'];
+      final int take = takeRaw is int
+          ? takeRaw
+          : takeRaw is num
+          ? takeRaw.toInt()
+          : int.tryParse(takeRaw?.toString() ?? '') ?? 0;
+      if (accName.isEmpty || take <= 0) continue;
+      final logo = (accounts[accName]?['logo']?.toString() ?? '');
+      final balanceAfter = running[accName] ?? 0;
+      homeBloc.add(
+        AddAccountEvent(
+          account: {
+            'name': accName,
+            'logo': logo,
+            'title': 'Deleted Adjustment',
+            'amount': -take,
+            'balance': balanceAfter,
+            'date': dateString,
+            'time': timeString,
+          },
+        ),
+      );
+    }
+
+    final markerBalance = running[name] ?? _currentAccountBalance(state, name);
+    homeBloc.add(
+      AddAccountEvent(
+        account: {
+          'name': name,
+          'logo': originalLogo,
+          'title': 'Deleted',
+          'amount': 0,
+          'deleted_amount': amount,
+          'balance': markerBalance,
+          'date': dateString,
+          'time': timeString,
+        },
+      ),
+    );
+    homeBloc.add(ShowAccountsEvent());
+    return true;
   }
 
   List<Map<String, dynamic>> _applyTimeFilter(List<Map<String, dynamic>> list) {
@@ -298,58 +495,58 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
                       ],
                     ),
                     const SizedBox(height: 15),
-                    if (investmentDeposits.isNotEmpty) ...[
-                      Text(
-                        'Investments (Monthly Combined)',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Column(
-                        children: investmentKeys.map((key) {
-                          final monthTx = groupedInvestments[key] ?? [];
-                          final monthTotal = _sumAmounts(monthTx);
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: primaryColor,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
-                                  child: Text(
-                                    _yearMonthLabel(key),
-                                    style: TextStyle(
-                                      color: white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 12),
-                                  child: Text(
-                                    "+ Rs. $monthTotal",
-                                    style: TextStyle(
-                                      color: white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    // if (investmentDeposits.isNotEmpty) ...[
+                    //   Text(
+                    //     'Investments (Monthly Combined)',
+                    //     style: TextStyle(
+                    //       fontWeight: FontWeight.bold,
+                    //       color: primaryColor,
+                    //     ),
+                    //   ),
+                    //   const SizedBox(height: 10),
+                    //   Column(
+                    //     children: investmentKeys.map((key) {
+                    //       final monthTx = groupedInvestments[key] ?? [];
+                    //       final monthTotal = _sumAmounts(monthTx);
+                    //       return Container(
+                    //         margin: const EdgeInsets.only(bottom: 12),
+                    //         padding: const EdgeInsets.symmetric(vertical: 10),
+                    //         decoration: BoxDecoration(
+                    //           color: primaryColor,
+                    //           borderRadius: BorderRadius.circular(10),
+                    //         ),
+                    //         child: Row(
+                    //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    //           children: [
+                    //             Padding(
+                    //               padding:
+                    //                   const EdgeInsets.symmetric(horizontal: 12),
+                    //               child: Text(
+                    //                 _yearMonthLabel(key),
+                    //                 style: TextStyle(
+                    //                   color: white,
+                    //                   fontWeight: FontWeight.bold,
+                    //                 ),
+                    //               ),
+                    //             ),
+                    //             Padding(
+                    //               padding:
+                    //                   const EdgeInsets.symmetric(horizontal: 12),
+                    //               child: Text(
+                    //                 "+ Rs. $monthTotal",
+                    //                 style: TextStyle(
+                    //                   color: white,
+                    //                   fontWeight: FontWeight.bold,
+                    //                 ),
+                    //               ),
+                    //             ),
+                    //           ],
+                    //         ),
+                    //       );
+                    //     }).toList(),
+                    //   ),
+                    //   const SizedBox(height: 10),
+                    // ],
                     if (nonInvestmentDeposits.isEmpty &&
                         investmentDeposits.isEmpty)
                       Center(
@@ -436,13 +633,34 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
                                     final amount = _txAmount(tx);
                                     final balance = _txBalance(tx);
                                     final time = tx['time']?.toString() ?? '';
-                                    return TransactionsDataDisplay(
-                                      type: 'account',
-                                      time: time,
-                                      title: title,
-                                      subtitle: subtitle,
-                                      amount: amount,
-                                      balance: balance,
+                                    return Dismissible(
+                                      key: ValueKey(
+                                        '${tx['name']}|${tx['date']}|${tx['time']}|${tx['amount']}|${tx['title']}',
+                                      ),
+                                      direction: DismissDirection.endToStart,
+                                      background: Container(
+                                        alignment: Alignment.centerRight,
+                                        padding: const EdgeInsets.only(right: 20),
+                                        color: errorRed,
+                                        child: const Icon(
+                                          Icons.delete,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      confirmDismiss: (_) async {
+                                        return _confirmDeleteDeposit(
+                                          state: state,
+                                          tx: tx,
+                                        );
+                                      },
+                                      child: TransactionsDataDisplay(
+                                        type: 'account',
+                                        time: time,
+                                        title: title,
+                                        subtitle: subtitle,
+                                        amount: amount,
+                                        balance: balance,
+                                      ),
                                     );
                                   },
                                 ),
