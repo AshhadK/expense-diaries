@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "668076885114",
+    "project_id": "expense-diaries-cfac9",
+    "storage_bucket": "expense-diaries-cfac9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:668076885114:android:85ce19c3d1335b2c4227c3",
+        "android_client_info": {
+          "package_name": "com.example.expense_diaries"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhAdmYUfBpMu3mQv5Uf71thBkx1Nqhw3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:668076885114:android:c6fc4978b25ad8aa4227c3",
+        "android_client_info": {
+          "package_name": "com.example.expense_v3"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhAdmYUfBpMu3mQv5Uf71thBkx1Nqhw3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:668076885114:android:0a111c5808d15c414227c3",
+        "android_client_info": {
+          "package_name": "com.example.flutter_expense_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhAdmYUfBpMu3mQv5Uf71thBkx1Nqhw3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
