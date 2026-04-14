@@ -2,6 +2,19 @@
 
 A new Flutter project.
 
+## Updates (2026-04-15)
+
+### Cash Flow Calculation Fixed
+- ✅ Home page cash flow now uses **EXACT same calculation as Detailed Accounts Page**
+- ✅ Earned amount matches perfectly with Detailed Accounts monthly total
+- ✅ Excludes: Al Meezan, Pak Qatar, investments, deleted entries, recovered entries, internal transfers
+- ✅ Excludes third-party funds from earned calculation
+- ✅ Monthly earned = all actual external deposits this month (no title filtering)
+- ✅ Monthly spent = only actual expenses from this month
+- ✅ Removed salary-only filtering that was causing wrong totals
+- ✅ Earned bar = % of monthly salary received
+- ✅ Spent bar = % of earned money actually spent
+
 ## Updates (2026-04-05)
 
 ### Investments

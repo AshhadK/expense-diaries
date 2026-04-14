@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../custom_widgets/custom_dialogs.dart';
@@ -54,12 +54,16 @@ class _SavingsPageState extends State<SavingsPage> {
           value: state.savingsBalance,
           onTap: () {
             showAddAccountDialog(
-                context, homeBloc, amountField, titleField, 'savings');
+              context,
+              homeBloc,
+              amountField,
+              titleField,
+              'savings',
+            );
           },
           homeBloc: homeBloc,
           onDismissed: (type) {
-            homeBloc.add(RemoveAccountEvent(account: type));
-            homeBloc.add(OnPageLoadEvents());
+            homeBloc.add(RemoveSavingsAccount(account: type));
           },
         );
       },

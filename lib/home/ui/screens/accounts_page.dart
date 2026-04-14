@@ -33,7 +33,10 @@ class AccountsPageState extends State<AccountsPage> {
   String _initials(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return '';
-    final parts = trimmed.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '';
     if (parts.length == 1) {
       return parts.first.characters.take(2).toString().toUpperCase();
@@ -478,8 +481,7 @@ class AccountsPageState extends State<AccountsPage> {
                                 ),
                                 const SizedBox(height: 8),
                                 ListView.builder(
-                                  physics:
-                                      const NeverScrollableScrollPhysics(),
+                                  physics: const NeverScrollableScrollPhysics(),
                                   shrinkWrap: true,
                                   itemCount: state.accountsReceivable.length,
                                   itemBuilder: (context, index) {
@@ -518,24 +520,16 @@ class AccountsPageState extends State<AccountsPage> {
                                                 TextButton(
                                                   onPressed: () {
                                                     delete = false;
-                                                    Navigator.of(
-                                                      context,
-                                                    ).pop();
+                                                    Navigator.of(context).pop();
                                                   },
-                                                  child: const Text(
-                                                    'Cancel',
-                                                  ),
+                                                  child: const Text('Cancel'),
                                                 ),
                                                 TextButton(
                                                   onPressed: () {
                                                     delete = true;
-                                                    Navigator.of(
-                                                      context,
-                                                    ).pop();
+                                                    Navigator.of(context).pop();
                                                   },
-                                                  child: const Text(
-                                                    'Delete',
-                                                  ),
+                                                  child: const Text('Delete'),
                                                 ),
                                               ],
                                             );
@@ -553,8 +547,7 @@ class AccountsPageState extends State<AccountsPage> {
                                       child: Column(
                                         children: [
                                           Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
+                                            padding: const EdgeInsets.symmetric(
                                               vertical: 5,
                                             ),
                                             child: BoxShadowWidget(
@@ -565,8 +558,7 @@ class AccountsPageState extends State<AccountsPage> {
                                                     fontFamily: 'Poppins',
                                                     color: Colors.black,
                                                     fontSize: 16,
-                                                    fontWeight:
-                                                        FontWeight.w500,
+                                                    fontWeight: FontWeight.w500,
                                                   ),
                                                 ),
                                                 leading: Container(
@@ -595,8 +587,7 @@ class AccountsPageState extends State<AccountsPage> {
                                                     Text(
                                                       "Rs. ${receivable["amount"]}",
                                                       style: TextStyle(
-                                                        fontFamily:
-                                                            'Poppins',
+                                                        fontFamily: 'Poppins',
                                                         fontWeight:
                                                             FontWeight.w600,
                                                         color: successGreen,
@@ -656,154 +647,139 @@ class AccountsPageState extends State<AccountsPage> {
                                 ),
                                 const SizedBox(height: 8),
                                 ListView.builder(
-                                      physics:
-                                          const NeverScrollableScrollPhysics(),
-                                      shrinkWrap: true,
-                                      itemCount: state.accountsPayable.length,
-                                      itemBuilder: (context, index) {
-                                        final payable =
-                                            state.accountsPayable[index];
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  itemCount: state.accountsPayable.length,
+                                  itemBuilder: (context, index) {
+                                    final payable =
+                                        state.accountsPayable[index];
 
-                                        return Dismissible(
-                                          key: Key(
-                                            'payable-${payable["name"]}-${payable["amount"]}',
-                                          ),
-                                          background: Container(
-                                            color: Colors.red,
-                                            alignment: Alignment.centerRight,
-                                            padding: const EdgeInsets.only(
-                                              right: 20,
-                                            ),
-                                            child: const Icon(
-                                              Icons.delete,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          direction:
-                                              DismissDirection.endToStart,
-                                          confirmDismiss: (direction) async {
-                                            bool delete = false;
-                                            await showDialog(
-                                              context: context,
-                                              builder: (BuildContext context) {
-                                                return AlertDialog(
-                                                  title: const Text(
-                                                    'Confirm Delete',
-                                                  ),
-                                                  content: Text(
-                                                    'Are you sure you want to delete ${payable['name']}?',
-                                                  ),
-                                                  actions: [
-                                                    TextButton(
-                                                      onPressed: () {
-                                                        delete = false;
-                                                        Navigator.of(
-                                                          context,
-                                                        ).pop();
-                                                      },
-                                                      child: const Text(
-                                                        'Cancel',
-                                                      ),
-                                                    ),
-                                                    TextButton(
-                                                      onPressed: () {
-                                                        delete = true;
-                                                        Navigator.of(
-                                                          context,
-                                                        ).pop();
-                                                      },
-                                                      child: const Text(
-                                                        'Delete',
-                                                      ),
-                                                    ),
-                                                  ],
-                                                );
-                                              },
-                                            );
-                                            return delete;
-                                          },
-                                          onDismissed: (direction) {
-                                            homeBloc.add(
-                                              RemovePayableEvent(
-                                                payable: payable,
+                                    return Dismissible(
+                                      key: Key(
+                                        'payable-${payable["name"]}-${payable["amount"]}',
+                                      ),
+                                      background: Container(
+                                        color: Colors.red,
+                                        alignment: Alignment.centerRight,
+                                        padding: const EdgeInsets.only(
+                                          right: 20,
+                                        ),
+                                        child: const Icon(
+                                          Icons.delete,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      direction: DismissDirection.endToStart,
+                                      confirmDismiss: (direction) async {
+                                        bool delete = false;
+                                        await showDialog(
+                                          context: context,
+                                          builder: (BuildContext context) {
+                                            return AlertDialog(
+                                              title: const Text(
+                                                'Confirm Delete',
                                               ),
+                                              content: Text(
+                                                'Are you sure you want to delete ${payable['name']}?',
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () {
+                                                    delete = false;
+                                                    Navigator.of(context).pop();
+                                                  },
+                                                  child: const Text('Cancel'),
+                                                ),
+                                                TextButton(
+                                                  onPressed: () {
+                                                    delete = true;
+                                                    Navigator.of(context).pop();
+                                                  },
+                                                  child: const Text('Delete'),
+                                                ),
+                                              ],
                                             );
                                           },
-                                          child: Column(
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      vertical: 5,
-                                                    ),
-                                                child: BoxShadowWidget(
-                                                  boxShadowChild: ListTile(
-                                                    title: Text(
-                                                      payable["name"],
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Poppins',
-                                                        color: Colors.black,
-                                                        fontSize: 16,
+                                        );
+                                        return delete;
+                                      },
+                                      onDismissed: (direction) {
+                                        homeBloc.add(
+                                          RemovePayableEvent(payable: payable),
+                                        );
+                                      },
+                                      child: Column(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 5,
+                                            ),
+                                            child: BoxShadowWidget(
+                                              boxShadowChild: ListTile(
+                                                title: Text(
+                                                  payable["name"],
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    color: Colors.black,
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                                leading: Container(
+                                                  height: 40,
+                                                  width: 40,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.red[100],
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Center(
+                                                    child: Text(
+                                                      "-",
+                                                      style: TextStyle(
+                                                        color: errorRed,
+                                                        fontSize: 24,
                                                         fontWeight:
-                                                            FontWeight.w500,
+                                                            FontWeight.bold,
                                                       ),
-                                                    ),
-                                                    leading: Container(
-                                                      height: 40,
-                                                      width: 40,
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.red[100],
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                      child: Center(
-                                                        child: Text(
-                                                          "-",
-                                                          style: TextStyle(
-                                                            color: errorRed,
-                                                            fontSize: 24,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    trailing: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        Text(
-                                                          "Rs. ${payable["amount"].abs()}",
-                                                          style: TextStyle(
-                                                            fontFamily:
-                                                                'Poppins',
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: errorRed,
-                                                            fontSize: 14,
-                                                          ),
-                                                        ),
-                                                        // IconButton(
-                                                        //   icon: const Icon(
-                                                        //       Icons.delete,
-                                                        //       color:
-                                                        //           Colors.red),
-                                                        //   onPressed: () {
-                                                        //     _showDeleteConfirmationDialog(
-                                                        //         context,
-                                                        //         payable,
-                                                        //         true);
-                                                        //   },
-                                                        // ),
-                                                      ],
                                                     ),
                                                   ),
                                                 ),
+                                                trailing: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      "Rs. ${payable["amount"].abs()}",
+                                                      style: TextStyle(
+                                                        fontFamily: 'Poppins',
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: errorRed,
+                                                        fontSize: 14,
+                                                      ),
+                                                    ),
+                                                    // IconButton(
+                                                    //   icon: const Icon(
+                                                    //       Icons.delete,
+                                                    //       color:
+                                                    //           Colors.red),
+                                                    //   onPressed: () {
+                                                    //     _showDeleteConfirmationDialog(
+                                                    //         context,
+                                                    //         payable,
+                                                    //         true);
+                                                    //   },
+                                                    // ),
+                                                  ],
+                                                ),
                                               ),
-                                            ],
+                                            ),
                                           ),
-                                        );
-                                      },
-                                    ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
 
                                 // Total Payable
                                 Container(
@@ -863,10 +839,12 @@ class AccountsPageState extends State<AccountsPage> {
                                 ),
                               ),
 
-                              if (state.aggregatedThirdPartyPeople.isNotEmpty) ...[
+                              if (state
+                                  .aggregatedThirdPartyPeople
+                                  .isNotEmpty) ...[
                                 const SizedBox(height: 24),
                                 const Text(
-                                  "Third Party Funds",
+                                  "Entrusted Funds",
                                   style: TextStyle(
                                     fontFamily: 'Poppins',
                                     fontWeight: FontWeight.bold,
@@ -877,11 +855,13 @@ class AccountsPageState extends State<AccountsPage> {
                                 ListView.builder(
                                   physics: const NeverScrollableScrollPhysics(),
                                   shrinkWrap: true,
-                                  itemCount: state.aggregatedThirdPartyPeople.length,
+                                  itemCount:
+                                      state.aggregatedThirdPartyPeople.length,
                                   itemBuilder: (context, index) {
                                     final person =
                                         state.aggregatedThirdPartyPeople[index];
-                                    final name = person['name']?.toString() ?? '';
+                                    final name =
+                                        person['name']?.toString() ?? '';
                                     final balance = person['balance'] ?? 0;
 
                                     return Dismissible(
@@ -889,7 +869,9 @@ class AccountsPageState extends State<AccountsPage> {
                                       background: Container(
                                         color: Colors.red,
                                         alignment: Alignment.centerRight,
-                                        padding: const EdgeInsets.only(right: 20),
+                                        padding: const EdgeInsets.only(
+                                          right: 20,
+                                        ),
                                         child: const Icon(
                                           Icons.delete,
                                           color: Colors.white,
@@ -902,7 +884,9 @@ class AccountsPageState extends State<AccountsPage> {
                                           context: context,
                                           builder: (BuildContext context) {
                                             return AlertDialog(
-                                              title: const Text('Confirm Delete'),
+                                              title: const Text(
+                                                'Confirm Delete',
+                                              ),
                                               content: Text(
                                                 'Delete all records for $name?',
                                               ),
@@ -982,8 +966,8 @@ class AccountsPageState extends State<AccountsPage> {
                                                 MaterialPageRoute(
                                                   builder: (_) =>
                                                       ThirdPartyPersonDetailPage(
-                                                    person: name,
-                                                  ),
+                                                        person: name,
+                                                      ),
                                                 ),
                                               );
                                             },
@@ -1008,7 +992,7 @@ class AccountsPageState extends State<AccountsPage> {
                                   ),
                                   child: ListTile(
                                     title: const Text(
-                                      "Third Party Total",
+                                      "Entrusted Funds Total",
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                       ),

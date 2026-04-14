@@ -63,6 +63,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     // savings
     on<AddSavingsAccounts>(addSavingsAccounts);
+    on<RemoveSavingsAccount>(removeSavingsAccount);
     on<ShowSavingsAccounts>(showSavingsAccounts);
     on<CalculateSavingsBalance>(calculateSavingsBalance);
 
@@ -148,13 +149,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   bool _isExternalIncomeTitle(String title) {
-    final t = title.toLowerCase();
-    if (t.contains('salary')) return true;
-    if (t.contains('deposit')) return true;
-    if (t.contains('income')) return true;
-    if (t.contains('cash')) return true;
-    if (t.endsWith(' cr')) return true;
-    return false;
+    return true;
   }
 
   bool _isInvestmentEntry(Map<String, dynamic> tx) {
@@ -171,23 +166,37 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final DateFormat dateTimeFormat = DateFormat('dd-MMMM-yyyy hh:mm a');
 
     final Map<String, Set<String>> negativeByKey = {};
+    final Set<String> deletedKeys = {};
+    
     for (final tx in accounts) {
-      final amount = _mapInt(tx, 'amount');
-      if (amount >= 0) continue;
       final dateString = _mapString(tx, 'date');
       final timeString = _mapString(tx, 'time');
       if (dateString.isEmpty || timeString.isEmpty) continue;
-      DateTime dt;
-      try {
-        dt = dateTimeFormat.parse('$dateString $timeString');
-      } catch (_) {
+      final accountName = _mapString(tx, 'name');
+      final title = _mapString(tx, 'title');
+      
+      if (title == 'Deleted' && accountName.isNotEmpty) {
+        final deletedAmount = _mapInt(tx, 'deleted_amount');
+        if (deletedAmount > 0) {
+          final key = '$dateString $timeString|$deletedAmount';
+          deletedKeys.add('$accountName|$key');
+        } else {
+          final amount = _mapInt(tx, 'amount');
+          if (amount < 0) {
+            final absAmount = amount.abs();
+            final key = '$dateString $timeString|$absAmount';
+            deletedKeys.add('$accountName|$key');
+          }
+        }
         continue;
       }
-      if (dt.isBefore(monthStart) || dt.isAfter(monthEnd)) continue;
 
+      final amount = _mapInt(tx, 'amount');
+      if (amount >= 0) continue;
+      if (title == 'Deleted Adjustment') continue;
+      
       final absAmount = amount.abs();
       final key = '$dateString $timeString|$absAmount';
-      final accountName = _mapString(tx, 'name');
       (negativeByKey[key] ??= <String>{}).add(accountName);
     }
 
@@ -195,13 +204,26 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     for (final tx in accounts) {
       final amount = _mapInt(tx, 'amount');
       if (amount <= 0) continue;
+      
+      // Skip investments (Al Meezan and Pak Qatar)
+      final name = _mapString(tx, 'name');
+      if (name == 'Al Meezan' || name == 'Pak Qatar') continue;
+      
+      // Skip third party funds
+      final txTitle = _mapString(tx, 'title');
+      final txTitleLower = txTitle.toLowerCase();
+      if (txTitleLower.contains('third party') || txTitleLower.contains('thirdparty') || txTitleLower.contains('3rd party')) continue;
+      
+      // Skip investment category
+      final category = _mapString(tx, 'category').toLowerCase();
+      if (category == 'investment' || category == 'third party' || category == 'thirdparty') continue;
 
-      final title = _mapString(tx, 'title');
-      if (!_isExternalIncomeTitle(title)) continue;
+      if (txTitle == 'Recovered') continue;
 
       final dateString = _mapString(tx, 'date');
       final timeString = _mapString(tx, 'time');
       if (dateString.isEmpty || timeString.isEmpty) continue;
+      
       DateTime dt;
       try {
         dt = dateTimeFormat.parse('$dateString $timeString');
@@ -211,9 +233,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       if (dt.isBefore(monthStart) || dt.isAfter(monthEnd)) continue;
 
       final key = '$dateString $timeString|$amount';
+      final accountName = _mapString(tx, 'name');
+      if (accountName.isNotEmpty && deletedKeys.contains('$accountName|$key')) {
+        continue;
+      }
+      
       final negativeAccounts = negativeByKey[key];
       if (negativeAccounts != null && negativeAccounts.isNotEmpty) {
-        final accountName = _mapString(tx, 'name');
         final isInternalTransfer = negativeAccounts.any(
           (negAccount) => negAccount.isNotEmpty && negAccount != accountName,
         );
@@ -293,22 +319,47 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     StartAnimationCounter event,
     Emitter<HomeState> emit,
   ) async {
-    int balance = state.tempBalance;
-    int expense = state.tempExpenseBalance;
+    int totalEarned = state.monthlyExternalIncome;
+    
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthEnd = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
+    final DateFormat dateTimeFormat = DateFormat('dd-MMMM-yyyy hh:mm a');
+    
+    int monthlyExpense = 0;
+    for (final tx in state.myExpenses) {
+      final dateString = _mapString(tx, 'date');
+      final timeString = _mapString(tx, 'time');
+      if (dateString.isEmpty || timeString.isEmpty) continue;
+      
+      DateTime dt;
+      try {
+        dt = dateTimeFormat.parse('$dateString $timeString');
+      } catch (_) {
+        continue;
+      }
+      if (dt.isBefore(monthStart) || dt.isAfter(monthEnd)) continue;
+      
+      monthlyExpense += _mapInt(tx, 'amount');
+    }
 
-    if (expense != 0 || balance != 0) {
-      emit(state.copyWith(balanceValue: balance, expenseValue: expense));
+    if (monthlyExpense != 0 || totalEarned != 0) {
+      emit(state.copyWith(balanceValue: state.tempBalance, expenseValue: monthlyExpense));
+      
+      double earnedRatio = state.salary > 0 ? totalEarned / state.salary : 0;
+      double spentRatio = totalEarned > 0 ? monthlyExpense / totalEarned : 0;
+      
       await Future.wait([
-        animateToValueInt(balance, 'balance', emit),
-        animateToValueInt(expense, 'expense', emit),
-        animateToValueDouble(1, 'cashFlowEarnedValue', emit),
+        animateToValueInt(state.tempBalance, 'balance', emit),
+        animateToValueInt(monthlyExpense, 'expense', emit),
+        animateToValueDouble(earnedRatio, 'cashFlowEarnedValue', emit),
         animateToValueDouble(
-          expense / (balance + expense),
+          spentRatio,
           'cashFlowSpentValue',
           emit,
         ),
         animateToValueDouble(
-          (state.salary - balance) / state.salary,
+          (state.salary - state.tempBalance) / state.salary,
           'budgetValue',
           emit,
         ),
@@ -318,9 +369,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
       emit(
         state.copyWith(
-          balanceValue: balance,
-          expenseValue: expense,
-          cashFlowSpentValue: expense / (balance + expense),
+          balanceValue: state.tempBalance,
+          expenseValue: monthlyExpense,
+          cashFlowEarnedValue: earnedRatio,
+          cashFlowSpentValue: spentRatio,
         ),
       );
     } else {
@@ -1042,6 +1094,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     await storeList(updatedSavingAccounts, 'savings_key_${state.uuid}');
     emit(state.copyWith(savingsList: updatedSavingAccounts));
+  }
+
+  Future<void> removeSavingsAccount(
+    RemoveSavingsAccount event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    
+    final accountName = _mapString(event.account, 'name');
+    if (accountName == 'Al Meezan' || accountName == 'Pak Qatar') {
+      return;
+    }
+
+    final updatedSavings = List<Map<String, dynamic>>.from(state.savingsList);
+    final int index = updatedSavings.indexWhere(
+      (item) =>
+          _mapString(item, 'name') == _mapString(event.account, 'name') &&
+          _mapInt(item, 'amount') == _mapInt(event.account, 'amount') &&
+          _mapString(item, 'logo') == _mapString(event.account, 'logo'),
+    );
+
+    if (index == -1) return;
+
+    updatedSavings.removeAt(index);
+    await storeList(updatedSavings, 'savings_key_${state.uuid}');
+    emit(state.copyWith(savingsList: updatedSavings));
+    add(CalculateSavingsBalance());
   }
 
   Future<void> showSavingsAccounts(
@@ -1848,9 +1927,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     // Create a new investmentAccountList after removal
     List<Map<String, dynamic>> updatedInvestmentList = updatedMyAccounts
-        .where(
-          (account) => _isInvestmentEntry(account),
-        )
+        .where((account) => _isInvestmentEntry(account))
         .toList();
 
     int investmentBalance = await calculateTotalAmount(updatedInvestmentList);

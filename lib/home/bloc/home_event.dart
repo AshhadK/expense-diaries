@@ -132,6 +132,11 @@ class AddSavingsAccounts extends HomeEvent {
   AddSavingsAccounts({required this.account});
 }
 
+class RemoveSavingsAccount extends HomeEvent {
+  final Map<String, dynamic> account;
+  RemoveSavingsAccount({required this.account});
+}
+
 class ShowSavingsAccounts extends HomeEvent {}
 
 class CalculateSavingsBalance extends HomeEvent {}
