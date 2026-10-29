@@ -13,6 +13,11 @@ class ViewIsObscure extends HomeEvent {
   ViewIsObscure({required this.isObscure});
 }
 
+class ViewSalaryObscure extends HomeEvent {
+  final bool isSalaryObscure;
+  ViewSalaryObscure({required this.isSalaryObscure});
+}
+
 class OnChangedAccountName extends HomeEvent {
   final String account;
   OnChangedAccountName({required this.account});
@@ -72,6 +77,38 @@ class DeleteInvestmentAccount extends HomeEvent {
   DeleteInvestmentAccount(this.account);
 }
 
+class UpdateInvestmentEvent extends HomeEvent {
+  final Map<String, dynamic> originalEntry;
+  final int updatedAmount;
+  final String? updatedTitle;
+  final String? updatedDate;
+  final String? updatedTime;
+
+  UpdateInvestmentEvent({
+    required this.originalEntry,
+    required this.updatedAmount,
+    this.updatedTitle,
+    this.updatedDate,
+    this.updatedTime,
+  });
+}
+
+class UpdateAccountTransactionEvent extends HomeEvent {
+  final Map<String, dynamic> originalEntry;
+  final int updatedAmount;
+  final String? updatedTitle;
+  final String? updatedDate;
+  final String? updatedTime;
+
+  UpdateAccountTransactionEvent({
+    required this.originalEntry,
+    required this.updatedAmount,
+    this.updatedTitle,
+    this.updatedDate,
+    this.updatedTime,
+  });
+}
+
 class ShowAccountsEvent extends HomeEvent {}
 
 class OnPageLoadEvents extends HomeEvent {}
@@ -97,8 +134,12 @@ class AddExpenseEvent extends HomeEvent {
 }
 
 class UpdateExpenseEvent extends HomeEvent {
-  final Map<String, dynamic> expense;
-  UpdateExpenseEvent({required this.expense});
+  final Map<String, dynamic> originalExpense;
+  final Map<String, dynamic> updatedExpense;
+  UpdateExpenseEvent({
+    required this.originalExpense,
+    required this.updatedExpense,
+  });
 }
 
 class RemoveExpenseEvent extends HomeEvent {
@@ -140,6 +181,29 @@ class RemoveSavingsAccount extends HomeEvent {
 class ShowSavingsAccounts extends HomeEvent {}
 
 class CalculateSavingsBalance extends HomeEvent {}
+
+class ConvertHoldingToPkr extends HomeEvent {
+  final String savingsId;
+  final double? goldRatePkrPerGram24k;
+
+  ConvertHoldingToPkr({required this.savingsId, this.goldRatePkrPerGram24k});
+}
+
+class WithdrawFromSavings extends HomeEvent {
+  final Map<String, dynamic> savingsAccount;
+  final int amount;
+  final String targetAccountName;
+  final String? title;
+  final String? date;
+
+  WithdrawFromSavings({
+    required this.savingsAccount,
+    required this.amount,
+    required this.targetAccountName,
+    this.title,
+    this.date,
+  });
+}
 
 // filtered lists
 
@@ -268,12 +332,36 @@ class OnChangedFilterTypeFixed extends HomeEvent {
 
 class AddPayableEvent extends HomeEvent {
   final Map<String, dynamic> payable;
-  AddPayableEvent({required this.payable});
+  final Map<String, dynamic>? account;
+  AddPayableEvent({required this.payable, this.account});
 }
 
 class AddReceivableEvent extends HomeEvent {
   final Map<String, dynamic> receivable;
-  AddReceivableEvent({required this.receivable});
+  final Map<String, dynamic>? account;
+  AddReceivableEvent({required this.receivable, this.account});
+}
+
+class PayPayableEvent extends HomeEvent {
+  final Map<String, dynamic> payable;
+  final Map<String, dynamic> account;
+  final int amount;
+  PayPayableEvent({
+    required this.payable,
+    required this.account,
+    required this.amount,
+  });
+}
+
+class CollectReceivableEvent extends HomeEvent {
+  final Map<String, dynamic> receivable;
+  final Map<String, dynamic> account;
+  final int amount;
+  CollectReceivableEvent({
+    required this.receivable,
+    required this.account,
+    required this.amount,
+  });
 }
 
 class ShowPayablesReceivablesEvent extends HomeEvent {}
@@ -295,11 +383,13 @@ class AddThirdPartyFundEvent extends HomeEvent {
   final int amount;
   final String title;
   final String? date;
+  final String accountName;
   AddThirdPartyFundEvent({
     required this.person,
     required this.amount,
     this.title = '',
     this.date,
+    this.accountName = 'Cash',
   });
 }
 
@@ -308,11 +398,13 @@ class ReturnThirdPartyFundEvent extends HomeEvent {
   final int amount;
   final String title;
   final String? date;
+  final String accountName;
   ReturnThirdPartyFundEvent({
     required this.person,
     required this.amount,
     this.title = '',
     this.date,
+    this.accountName = 'Cash',
   });
 }
 
@@ -322,18 +414,29 @@ class AddThirdPartyExpenseEvent extends HomeEvent {
   final String title;
   final String category;
   final String? date;
+  final String accountName;
   AddThirdPartyExpenseEvent({
     required this.person,
     required this.amount,
     required this.title,
     required this.category,
     this.date,
+    this.accountName = 'Cash',
   });
 }
 
 class RemoveThirdPartyLedgerEntryEvent extends HomeEvent {
   final Map<String, dynamic> entry;
   RemoveThirdPartyLedgerEntryEvent({required this.entry});
+}
+
+class UpdateThirdPartyLedgerEntryEvent extends HomeEvent {
+  final Map<String, dynamic> originalEntry;
+  final Map<String, dynamic> updatedEntry;
+  UpdateThirdPartyLedgerEntryEvent({
+    required this.originalEntry,
+    required this.updatedEntry,
+  });
 }
 
 class RemoveThirdPartyPersonEvent extends HomeEvent {

@@ -41,10 +41,7 @@ class FirebaseAutoSyncService {
 
     final prefs = await SharedPreferences.getInstance();
     final dirtyKey = '$_dirtyPrefix$userId';
-    final current = prefs.getString(dirtyKey);
-    final List<String> keys = current == null
-        ? <String>[]
-        : (jsonDecode(current) as List).map((e) => e.toString()).toList();
+    final List<String> keys = _decodeKeyList(prefs.getString(dirtyKey));
 
     if (!keys.contains(key)) {
       keys.add(key);
@@ -52,6 +49,17 @@ class FirebaseAutoSyncService {
     }
 
     _scheduleSyncAll();
+  }
+
+  List<String> _decodeKeyList(String? raw) {
+    if (raw == null || raw.isEmpty) return <String>[];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toList();
+      }
+    } catch (_) {}
+    return <String>[];
   }
 
   void _scheduleSyncAll() {
@@ -62,13 +70,21 @@ class FirebaseAutoSyncService {
   }
 
   Future<void> _runBackgroundWork() async {
-    await restoreAllPending();
-    await syncAllDirty();
+    try {
+      await restoreAllPending();
+    } catch (e) {
+      debugPrint('Auto restore error: $e');
+    }
+    try {
+      await syncAllDirty();
+    } catch (e) {
+      debugPrint('Auto sync error: $e');
+    }
   }
 
   Future<bool> _isOnline() async {
     final results = await Connectivity().checkConnectivity();
-    final list = results is List<ConnectivityResult> ? results : [results];
+    final list = results;
     if (list.contains(ConnectivityResult.none)) return false;
     return list.isNotEmpty;
   }
@@ -186,9 +202,7 @@ class FirebaseAutoSyncService {
     final current = prefs.getString(dirtyKey);
     if (current == null || current.isEmpty) return;
 
-    final List<String> keys = (jsonDecode(current) as List)
-        .map((e) => e.toString())
-        .toList();
+    final List<String> keys = _decodeKeyList(current);
     if (keys.isEmpty) return;
 
     final firestore = FirebaseFirestore.instance;

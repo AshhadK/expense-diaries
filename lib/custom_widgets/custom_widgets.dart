@@ -27,9 +27,7 @@ class MultiTextRow extends StatelessWidget {
             fontSize: 14,
           ),
         ),
-        const SizedBox(
-          width: 10,
-        ),
+        const SizedBox(width: 10),
         Text(
           "Rs $value",
           style: TextStyle(
@@ -48,28 +46,32 @@ class ModeSelecterWidget extends StatelessWidget {
   final bool profit;
   final HomeBloc homeBloc;
   final ValueNotifier<List<Map<String, dynamic>>> selectedKey;
-  const ModeSelecterWidget(
-      {super.key,
-      required this.homeBloc,
-      required this.selectedKey,
-      required this.profit});
+  const ModeSelecterWidget({
+    super.key,
+    required this.homeBloc,
+    required this.selectedKey,
+    required this.profit,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 50,
       decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(10)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           Text(
             "Mode",
             style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 16,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500),
+              fontFamily: 'Poppins',
+              fontSize: 16,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
           ),
           SizedBox(
             width: 40 * 5.5,
@@ -89,7 +91,8 @@ class ModeSelecterWidget extends StatelessWidget {
                             ? state.aggregatedInvestmentList[index]
                             : state.aggregatedAccountsList[index];
 
-                        bool isSelected = selected != null &&
+                        bool isSelected =
+                            selected != null &&
                             selected.isNotEmpty &&
                             selected[0]["name"] == account["name"];
 
@@ -109,10 +112,10 @@ class ModeSelecterWidget extends StatelessWidget {
                                   width: 45,
                                   child: Image.asset(
                                     profit
-                                        ? state.aggregatedInvestmentList[index]
-                                            ["logo"]!
-                                        : state.aggregatedAccountsList[index]
-                                            ['logo'],
+                                        ? state
+                                              .aggregatedInvestmentList[index]["logo"]!
+                                        : state
+                                              .aggregatedAccountsList[index]['logo'],
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -170,8 +173,9 @@ class RowTextField extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           SizedBox(
-            width:
-                equalTextField ? screenSize.width / 3 : screenSize.width / 2.5,
+            width: equalTextField
+                ? screenSize.width / 3
+                : screenSize.width / 2.5,
             child: TextField(
               focusNode: firstField,
               controller: firstController,
@@ -179,7 +183,9 @@ class RowTextField extends StatelessWidget {
                 fillColor: Colors.white,
                 filled: true,
                 contentPadding: const EdgeInsets.symmetric(
-                    vertical: 12.0, horizontal: 10.0),
+                  vertical: 12.0,
+                  horizontal: 10.0,
+                ),
                 border: OutlineInputBorder(
                   borderSide: BorderSide(color: primaryColor),
                   borderRadius: BorderRadius.circular(10.0),
@@ -195,13 +201,15 @@ class RowTextField extends StatelessWidget {
                 hintText: firstHintText ?? 'Title',
               ),
               textInputAction: TextInputAction.next,
-              keyboardType:
-                  equalTextField ? TextInputType.datetime : TextInputType.text,
+              keyboardType: equalTextField
+                  ? TextInputType.datetime
+                  : TextInputType.text,
             ),
           ),
           SizedBox(
-            width:
-                equalTextField ? screenSize.width / 3 : screenSize.width / 3.5,
+            width: equalTextField
+                ? screenSize.width / 3
+                : screenSize.width / 3.5,
             child: TextField(
               focusNode: secondField,
               controller: secondController,
@@ -209,7 +217,9 @@ class RowTextField extends StatelessWidget {
                 fillColor: Colors.white,
                 filled: true,
                 contentPadding: const EdgeInsets.symmetric(
-                    vertical: 12.0, horizontal: 10.0),
+                  vertical: 12.0,
+                  horizontal: 10.0,
+                ),
                 border: OutlineInputBorder(
                   borderSide: BorderSide(color: primaryColor),
                   borderRadius: BorderRadius.circular(10.0),
@@ -238,8 +248,11 @@ class RowTextField extends StatelessWidget {
 class BoxShadowBalanceWidget extends StatelessWidget {
   final String balanceType;
   final int value;
-  const BoxShadowBalanceWidget(
-      {super.key, required this.balanceType, required this.value});
+  const BoxShadowBalanceWidget({
+    super.key,
+    required this.balanceType,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -247,42 +260,46 @@ class BoxShadowBalanceWidget extends StatelessWidget {
     return SizedBox(
       width: screenSize.width / 2.28,
       child: BoxShadowWidget(
-          boxShadowChild: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "$balanceType Balance",
-              style: TextStyle(
-                  fontSize: 12, color: grey, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(
-              height: 8,
-            ),
-            Row(
-              children: [
-                Text(
-                  "Rs. ",
-                  style: TextStyle(
-                      fontSize: 12, color: grey, fontWeight: FontWeight.bold),
+        boxShadowChild: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "$balanceType Balance",
+                style: TextStyle(
+                  fontSize: 12,
+                  color: grey,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(
-                  width: 8,
-                ),
-                Text(
-                  value.toString(),
-                  style: TextStyle(
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text(
+                    "Rs. ",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: grey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    value.toString(),
+                    style: TextStyle(
                       fontSize: 18,
                       color: primaryColor,
-                      fontWeight: FontWeight.bold),
-                ),
-              ],
-            )
-          ],
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -293,12 +310,13 @@ class DateSelecterWidget extends StatelessWidget {
   final TextEditingController controller;
   final Function onPressed;
 
-  const DateSelecterWidget(
-      {super.key,
-      required this.hintText,
-      required this.controller,
-      required this.onPressed,
-      required this.inputTitle});
+  const DateSelecterWidget({
+    super.key,
+    required this.hintText,
+    required this.controller,
+    required this.onPressed,
+    required this.inputTitle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -310,39 +328,44 @@ class DateSelecterWidget extends StatelessWidget {
           padding: const EdgeInsets.only(left: 10),
           child: Text(
             inputTitle,
-            style:
-                TextStyle(fontWeight: FontWeight.bold, color: secondaryColor),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: secondaryColor,
+            ),
           ),
         ),
         SizedBox(
           width: screenSize.width / 2.28,
           child: TextField(
-              decoration: InputDecoration(
-                suffixIcon: const Icon(Icons.calendar_month),
-                hintText: hintText,
-                hintStyle: const TextStyle(fontSize: 14),
-                fillColor: Colors.white,
-                filled: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 8.0, horizontal: 10.0),
-                border: OutlineInputBorder(
-                  borderSide: BorderSide(color: primaryColor, width: 2.0),
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: primaryColor, width: 2.0),
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: primaryColor, width: 2.0),
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
+            decoration: InputDecoration(
+              suffixIcon: const Icon(Icons.calendar_month),
+              hintText: hintText,
+              hintStyle: const TextStyle(fontSize: 14),
+              fillColor: Colors.white,
+              filled: true,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 8.0,
+                horizontal: 10.0,
               ),
-              readOnly: true,
-              onTap: () {
-                onPressed();
-              },
-              controller: controller),
+              border: OutlineInputBorder(
+                borderSide: BorderSide(color: primaryColor, width: 2.0),
+                borderRadius: BorderRadius.circular(10.0),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: primaryColor, width: 2.0),
+                borderRadius: BorderRadius.circular(10.0),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: primaryColor, width: 2.0),
+                borderRadius: BorderRadius.circular(10.0),
+              ),
+            ),
+            readOnly: true,
+            onTap: () {
+              onPressed();
+            },
+            controller: controller,
+          ),
         ),
       ],
     );
@@ -356,14 +379,15 @@ class TransactionsDataDisplay extends StatelessWidget {
   final String subtitle;
   final int amount;
   final int balance;
-  const TransactionsDataDisplay(
-      {super.key,
-      required this.type,
-      required this.time,
-      required this.title,
-      required this.subtitle,
-      required this.amount,
-      required this.balance});
+  const TransactionsDataDisplay({
+    super.key,
+    required this.type,
+    required this.time,
+    required this.title,
+    required this.subtitle,
+    required this.amount,
+    required this.balance,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -371,196 +395,117 @@ class TransactionsDataDisplay extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       child: BoxShadowWidget(
-          boxShadowChild: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(
-                  type == 'expense' || type == 'total'
-                      ? Icons.arrow_upward
-                      : amount < 1
-                          ? Icons.arrow_upward
-                          : Icons.arrow_downward,
-                  color: type == 'expense' || type == 'total'
-                      ? errorRed
-                      : amount > 1
-                          ? successGreen
-                          : errorRed,
-                ),
-                const SizedBox(
-                  width: 15,
-                ),
-                SizedBox(
-                  width: screenSize.width / 2.3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        time,
-                        style: TextStyle(
+        boxShadowChild: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    type == 'expense' || type == 'total'
+                        ? Icons.arrow_upward
+                        : amount < 1
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward,
+                    color: type == 'expense' || type == 'total'
+                        ? errorRed
+                        : amount > 1
+                        ? successGreen
+                        : errorRed,
+                  ),
+                  const SizedBox(width: 15),
+                  SizedBox(
+                    width: screenSize.width / 2.3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          time,
+                          style: TextStyle(
                             fontSize: 12,
                             color: grey,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        title,
-                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          title,
+                          style: const TextStyle(
                             fontSize: 14,
                             color: Colors.black,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
                             fontSize: 12,
                             color: grey,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: screenSize.width / 3.2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        "${type == 'expense' ? '-' : amount < 1 ? '-' : type == 'total' ? ' ' : '+'} Rs. ${amount < 1 ? -amount : amount}",
-                        style: TextStyle(
+                  SizedBox(
+                    width: screenSize.width / 3.2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          "${type == 'expense'
+                              ? '-'
+                              : amount < 1
+                              ? '-'
+                              : type == 'total'
+                              ? ' '
+                              : '+'} Rs. ${amount < 1 ? -amount : amount}",
+                          style: TextStyle(
                             fontSize: 16,
                             color: type == 'expense'
                                 ? errorRed
                                 : type == 'total'
-                                    ? primaryColor
-                                    : amount > 1
-                                        ? successGreen
-                                        : errorRed,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      type != 'total'
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  type == 'expense' ? 'Expense: ' : 'Balance: ',
-                                  style: const TextStyle(
+                                ? primaryColor
+                                : amount > 1
+                                ? successGreen
+                                : errorRed,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        type != 'total'
+                            ? Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    type == 'expense'
+                                        ? 'Expense: '
+                                        : 'Balance: ',
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: Colors.black,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  "$balance.00",
-                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    "$balance.00",
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: grey,
-                                      fontWeight: FontWeight.bold),
-                                )
-                              ],
-                            )
-                          : Container()
-                    ],
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Container(),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
-      )),
-    );
-  }
-}
-
-class InvestmentDataDisplay extends StatelessWidget {
-  final String month;
-  final int investment;
-  final int profit;
-  const InvestmentDataDisplay(
-      {super.key,
-      required this.month,
-      required this.investment,
-      required this.profit});
-
-  @override
-  Widget build(BuildContext context) {
-    Size screenSize = MediaQuery.of(context).size;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      child: BoxShadowWidget(
-          boxShadowChild: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(Icons.arrow_downward, color: successGreen),
-                const SizedBox(
-                  width: 15,
-                ),
-                SizedBox(
-                  width: screenSize.width / 2.3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        month,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: grey,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      const Text(
-                        'Investment',
-                        style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'Profit',
-                        style: TextStyle(
-                            fontSize: 14,
-                            color: primaryColor,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  width: screenSize.width / 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: grey,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        "Rs $investment",
-                        style: const TextStyle(
-                            fontSize: 14,
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        "Rs $profit",
-                        style: TextStyle(
-                            fontSize: 14,
-                            color: primaryColor,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      )),
+      ),
     );
   }
 }
@@ -581,58 +526,60 @@ class ExpenseDataDisplay extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       child: BoxShadowWidget(
-          boxShadowChild: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(Icons.arrow_upward, color: errorRed),
-                const SizedBox(
-                  width: 15,
-                ),
-                SizedBox(
-                  width: screenSize.width / 2.3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        month,
-                        style: TextStyle(
+        boxShadowChild: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.arrow_upward, color: errorRed),
+                  const SizedBox(width: 15),
+                  SizedBox(
+                    width: screenSize.width / 2.3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          month,
+                          style: TextStyle(
                             fontSize: 12,
                             color: grey,
-                            fontWeight: FontWeight.bold),
-                      ),
-                      const Text(
-                        'Expense',
-                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Text(
+                          'Expense',
+                          style: TextStyle(
                             fontSize: 14,
                             color: Colors.black,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: screenSize.width / 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        "- Rs $expenseValue",
-                        style: TextStyle(
+                  SizedBox(
+                    width: screenSize.width / 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          "- Rs $expenseValue",
+                          style: TextStyle(
                             fontSize: 14,
                             color: errorRed,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -700,17 +647,19 @@ class BlueBoxShadowWithText extends StatelessWidget {
   final String text;
   final double? width;
   final Color? color;
-  const BlueBoxShadowWithText(
-      {super.key, required this.text, this.width, this.color});
+  const BlueBoxShadowWithText({
+    super.key,
+    required this.text,
+    this.width,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     Size screenSize = MediaQuery.of(context).size;
     return Container(
       width: width ?? screenSize.width / 1.3,
-      margin: const EdgeInsets.symmetric(
-        vertical: 10,
-      ),
+      margin: const EdgeInsets.symmetric(vertical: 10),
       child: BoxShadowWidget(
         color: color ?? primaryColor,
         boxShadowChild: Container(
@@ -719,7 +668,10 @@ class BlueBoxShadowWithText extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.bold, color: white),
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: white,
+              ),
             ),
           ),
         ),
@@ -731,8 +683,11 @@ class BlueBoxShadowWithText extends StatelessWidget {
 class FilterOptionsWidget extends StatelessWidget {
   final HomeBloc homeBloc;
   final String page;
-  const FilterOptionsWidget(
-      {super.key, required this.homeBloc, required this.page});
+  const FilterOptionsWidget({
+    super.key,
+    required this.homeBloc,
+    required this.page,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -743,8 +698,9 @@ class FilterOptionsWidget extends StatelessWidget {
         List<String> filteredOptions = state.filterOptionsList
             .where((option) => option != 'custom')
             .toList();
-        List<String> newList =
-            page == 'expense' ? filteredOptions : state.filterOptionsList;
+        List<String> newList = page == 'expense'
+            ? filteredOptions
+            : state.filterOptionsList;
 
         return Column(
           children: [
@@ -756,9 +712,10 @@ class FilterOptionsWidget extends StatelessWidget {
                   child: Text(
                     "2024",
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: primaryColor),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: primaryColor,
+                    ),
                   ),
                 ),
               ),
@@ -766,67 +723,79 @@ class FilterOptionsWidget extends StatelessWidget {
             SizedBox(
               height: 80,
               child: ListView.builder(
-                  shrinkWrap: true,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: newList.length,
-                  itemBuilder: (context, index) {
-                    return GestureDetector(
-                      onTap: () {
-                        homeBloc.add(OnChangedFilterSelectedOption(
-                            filterOption: newList[index]));
-                        (page == 'expense')
-                            ? homeBloc.add(CreatefilteredExpenseListEvent(
-                                list: state.myExpenses))
-                            : homeBloc.add(CreatefilteredExpenseListEvent(
-                                list: state.statementList));
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 20),
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: BoxShadowWidget(
-                            width: screenSize.width / 3.8,
-                            color: newList[index] == state.filterSelectedOption
-                                ? white
-                                : primaryColor,
-                            boxShadowChild: Center(
-                              child: Text(
-                                newList[index].toTitleCase(),
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: newList[index] ==
-                                            state.filterSelectedOption
-                                        ? primaryColor
-                                        : white),
+                shrinkWrap: true,
+                scrollDirection: Axis.horizontal,
+                itemCount: newList.length,
+                itemBuilder: (context, index) {
+                  return GestureDetector(
+                    onTap: () {
+                      homeBloc.add(
+                        OnChangedFilterSelectedOption(
+                          filterOption: newList[index],
+                        ),
+                      );
+                      (page == 'expense')
+                          ? homeBloc.add(
+                              CreatefilteredExpenseListEvent(
+                                list: state.myExpenses,
                               ),
-                            )),
+                            )
+                          : homeBloc.add(
+                              CreatefilteredExpenseListEvent(
+                                list: state.statementList,
+                              ),
+                            );
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 20),
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: BoxShadowWidget(
+                        width: screenSize.width / 3.8,
+                        color: newList[index] == state.filterSelectedOption
+                            ? white
+                            : primaryColor,
+                        boxShadowChild: Center(
+                          child: Text(
+                            newList[index].toTitleCase(),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  newList[index] == state.filterSelectedOption
+                                  ? primaryColor
+                                  : white,
+                            ),
+                          ),
+                        ),
                       ),
-                    );
-                    //     ));
-                  }),
+                    ),
+                  );
+                  //     ));
+                },
+              ),
             ),
             state.expenseDates.isNotEmpty
                 ? Container(
                     margin: const EdgeInsets.only(bottom: 20),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(
-                          color: primaryColor,
-                          width: 3,
-                        ),
+                        bottom: BorderSide(color: primaryColor, width: 3),
                       ),
                     ),
                     child: Text(
                       state.expenseDates,
                       style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: primaryColor),
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: primaryColor,
+                      ),
                     ),
                   )
-                : Container()
+                : Container(),
           ],
         );
       },
@@ -837,8 +806,11 @@ class FilterOptionsWidget extends StatelessWidget {
 class TextWithBalanceWidget extends StatelessWidget {
   final String title;
   final int value;
-  const TextWithBalanceWidget(
-      {super.key, required this.title, required this.value});
+  const TextWithBalanceWidget({
+    super.key,
+    required this.title,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -846,26 +818,24 @@ class TextWithBalanceWidget extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: BoxShadowWidget(
-          boxShadowChild: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 15),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              "Rs. $value",
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+        boxShadowChild: Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 15),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                "Rs. $value",
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
               ),
-            )
-          ],
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -876,7 +846,11 @@ class MyDateSelectorWidget extends StatelessWidget {
   Future<void> _selectDate(BuildContext context) async {
     DateTime? selectedDate = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate:
+          DateFormat(
+            'dd-MMMM-yyyy',
+          ).tryParseStrict(dateController.text.trim()) ??
+          DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2101),
     );
@@ -899,8 +873,10 @@ class MyDateSelectorWidget extends StatelessWidget {
         decoration: InputDecoration(
           fillColor: Colors.white,
           filled: true,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 12.0, horizontal: 10.0),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12.0,
+            horizontal: 10.0,
+          ),
           border: OutlineInputBorder(
             borderSide: BorderSide(color: primaryColor),
             borderRadius: BorderRadius.circular(10.0),

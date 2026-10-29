@@ -71,6 +71,14 @@ class _TransferWidgetState extends State<TransferWidget> {
     });
   }
 
+  /// Receivables and payables have no logo, so the AR/AP pickers key on the
+  /// logo when the entry is an account and on the name otherwise. The submit
+  /// lookups match the same rule.
+  String _pickerKey(Map<String, dynamic> item) {
+    final logo = item['logo']?.toString() ?? '';
+    return logo.isNotEmpty ? logo : (item['name']?.toString() ?? '');
+  }
+
   void _initializeSelections() {
     if (widget.transferType == 'receivable_to_account') {
       if (widget.homeBloc.state.accountsReceivable.isNotEmpty) {
@@ -288,7 +296,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                           onChanged: (int value) {
                             widget.homeBloc.add(
                               OnChangedTransferFirstAccount(
-                                firstAccount: firstList[value]['name'],
+                                firstAccount: _pickerKey(firstList[value]),
                               ),
                             );
                           },
@@ -318,7 +326,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                           onChanged: (int value) {
                             widget.homeBloc.add(
                               OnChangedTransferSecondAccount(
-                                secondAccount: secondList[value]['name'],
+                                secondAccount: _pickerKey(secondList[value]),
                               ),
                             );
                           },
@@ -521,7 +529,6 @@ class _TransferWidgetState extends State<TransferWidget> {
                         ),
                       ),
                       onPressed: () {
-                        final int controllerValue;
                         DateTime currentDateTime = DateTime.now();
                         String date = DateFormat(
                           'dd-MMMM-yyyy',
@@ -536,10 +543,21 @@ class _TransferWidgetState extends State<TransferWidget> {
                               content: const Text("Nothing added"),
                             ),
                           );
-                          controllerValue = 0;
                           return;
                         }
-                        controllerValue = int.parse(amountController.text);
+                        final int? parsedAmount = int.tryParse(
+                          amountController.text.trim(),
+                        );
+                        if (parsedAmount == null || parsedAmount <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: errorRed,
+                              content: const Text("Enter a valid amount"),
+                            ),
+                          );
+                          return;
+                        }
+                        final controllerValue = parsedAmount;
 
                         // Handle different transfer types
                         if (widget.transferType == 'receivable_to_account') {
@@ -583,39 +601,14 @@ class _TransferWidgetState extends State<TransferWidget> {
                             return;
                           }
 
-                          // Add to account
                           widget.homeBloc.add(
-                            AddAccountEvent(
-                              account: {
-                                "name": selectedAccount["name"],
-                                "title": "Received from ${receivable['name']}",
-                                "logo": selectedAccount["logo"],
-                                "amount": controllerValue,
-                                "date": date,
-                                "time": time,
-                              },
+                            CollectReceivableEvent(
+                              receivable: receivable,
+                              account: selectedAccount,
+                              amount: controllerValue,
                             ),
                           );
-
-                          // Remove from receivables
-                          widget.homeBloc.add(
-                            RemoveReceivableEvent(receivable: receivable),
-                          );
-
-                          // If partial payment, add remaining as new receivable
-                          if (controllerValue < receivable['amount']) {
-                            widget.homeBloc.add(
-                              AddReceivableEvent(
-                                receivable: {
-                                  "name": receivable['name'],
-                                  "amount":
-                                      receivable['amount'] - controllerValue,
-                                  "date": date,
-                                  "time": time,
-                                },
-                              ),
-                            );
-                          }
+                          widget.homeBloc.add(OnPageLoadEvents());
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -678,40 +671,14 @@ class _TransferWidgetState extends State<TransferWidget> {
                             return;
                           }
 
-                          // Deduct from account
                           widget.homeBloc.add(
-                            AddAccountEvent(
-                              account: {
-                                "name": account["name"],
-                                "title": "Paid to ${payable['name']}",
-                                "logo": account["logo"],
-                                "amount": -controllerValue,
-                                "date": date,
-                                "time": time,
-                              },
+                            PayPayableEvent(
+                              payable: payable,
+                              account: account,
+                              amount: controllerValue,
                             ),
                           );
-
-                          // Remove from payables
-                          widget.homeBloc.add(
-                            RemovePayableEvent(payable: payable),
-                          );
-
-                          // If partial payment, add remaining as new payable
-                          if (controllerValue < payable['amount'].abs()) {
-                            widget.homeBloc.add(
-                              AddPayableEvent(
-                                payable: {
-                                  "name": payable['name'],
-                                  "amount":
-                                      -(payable['amount'].abs() -
-                                          controllerValue),
-                                  "date": date,
-                                  "time": time,
-                                },
-                              ),
-                            );
-                          }
+                          widget.homeBloc.add(OnPageLoadEvents());
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

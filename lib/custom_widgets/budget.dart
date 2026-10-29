@@ -26,18 +26,20 @@ class Budget extends StatelessWidget {
               const Text(
                 "SALARY ",
                 style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black,
-                    fontSize: 16),
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black,
+                  fontSize: 16,
+                ),
               ),
               Text(
                 " $month",
                 style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w500,
-                    color: textGrey,
-                    fontSize: 16),
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w500,
+                  color: textGrey,
+                  fontSize: 16,
+                ),
               ),
             ],
           ),
@@ -57,10 +59,33 @@ class Budget extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          vertical: 3, horizontal: 12),
-                      child: Text(
-                        "Rs. ${state.salary}",
-                        style: const TextStyle(fontSize: 12),
+                        vertical: 3,
+                        horizontal: 12,
+                      ),
+                      child: GestureDetector(
+                        onTap: () {
+                          homeBloc.add(ViewSalaryObscure(
+                              isSalaryObscure: !state.isSalaryObscure));
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              state.isSalaryObscure
+                                  ? "Rs. ••••••"
+                                  : "Rs. ${state.salary}",
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              state.isSalaryObscure
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                              size: 14,
+                              color: Colors.black54,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

@@ -45,6 +45,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     taxController.dispose();
     amountField.dispose();
     taxField.dispose();
+    homeBloc.close();
     super.dispose();
   }
 
@@ -84,9 +85,226 @@ class _ExpensesPageState extends State<ExpensesPage> {
       }
     }
 
-    final List<Map<String, dynamic>> aggregatedList =
-        aggregatedData.values.toList();
+    final List<Map<String, dynamic>> aggregatedList = aggregatedData.values
+        .toList();
     return aggregatedList;
+  }
+
+  Future<bool> _confirmDeleteExpense(Map<String, dynamic> expense) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: const Text('Delete Expense'),
+              content: Text(
+                'Are you sure you want to delete "${expense['title']}"?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            );
+          },
+        ) ??
+        false;
+  }
+
+  Future<void> _showEditExpenseDialog(
+    HomeState state,
+    Map<String, dynamic> expense,
+  ) async {
+    final titleController = TextEditingController(
+      text: expense['title']?.toString() ?? '',
+    );
+    final amountController = TextEditingController(
+      text: expense['amount']?.toString() ?? '',
+    );
+    final dateController = TextEditingController(
+      text: expense['date']?.toString() ?? '',
+    );
+
+    String selectedCategory = expense['name']?.toString() ?? '';
+    String selectedAccount = expense['account']?.toString() ?? 'Cash';
+    final sortedExpenses = List<Map<String, dynamic>>.from(state.allExpenses)
+      ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
+    final availableAccounts = state.allAccounts;
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              backgroundColor: primaryColor,
+              title: const Text(
+                'Modify Expense',
+                style: TextStyle(color: Colors.white),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: titleController,
+                      decoration: const InputDecoration(
+                        hintText: 'Title',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        hintText: 'Amount',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory.isEmpty
+                          ? null
+                          : selectedCategory,
+                      decoration: const InputDecoration(
+                        hintText: 'Expense Type',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      items: sortedExpenses.map((item) {
+                        final name = item['name']?.toString() ?? '';
+                        return DropdownMenuItem<String>(
+                          value: name,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          selectedCategory = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedAccount.isEmpty
+                          ? null
+                          : selectedAccount,
+                      decoration: const InputDecoration(
+                        hintText: 'Account',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      items: availableAccounts.map((item) {
+                        final name = item['name']?.toString() ?? '';
+                        return DropdownMenuItem<String>(
+                          value: name,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          selectedAccount = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: dateController,
+                      decoration: const InputDecoration(
+                        hintText: 'Date (dd-MMMM-yyyy)',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                SizedBox(
+                  width: 110,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final int amount =
+                          int.tryParse(amountController.text.trim()) ?? 0;
+                      final String title = titleController.text.trim();
+                      final String date = dateController.text.trim();
+                      if (amount <= 0 ||
+                          selectedCategory.isEmpty ||
+                          selectedAccount.isEmpty ||
+                          date.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Colors.red,
+                            content: Text('Fill all required fields'),
+                          ),
+                        );
+                        return;
+                      }
+
+                      final selectedExpense = state.allExpenses.firstWhere(
+                        (item) => item['name'] == selectedCategory,
+                        orElse: () => {},
+                      );
+                      final updatedTotal =
+                          calculateTotalAmount(state.myExpenses) -
+                          ((expense['amount'] is num)
+                              ? (expense['amount'] as num).toInt()
+                              : int.tryParse(
+                                      expense['amount']?.toString() ?? '',
+                                    ) ??
+                                    0) +
+                          amount;
+
+                      homeBloc.add(
+                        UpdateExpenseEvent(
+                          originalExpense: expense,
+                          updatedExpense: {
+                            'title': title.isEmpty ? selectedCategory : title,
+                            'account': selectedAccount,
+                            'logo':
+                                selectedExpense['logo'] ??
+                                expense['logo'] ??
+                                '',
+                            'name': selectedCategory,
+                            'amount': amount,
+                            'balance': updatedTotal,
+                            'date': date,
+                            'time': expense['time'],
+                          },
+                        ),
+                      );
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(content: Text('Expense updated')),
+                      );
+                    },
+                    child: const Text('Save'),
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -113,7 +331,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
 
             // Group expenses by year and month
             Map<int, Map<int, List<Map<String, dynamic>>>>
-                expensesByYearAndMonth = {};
+            expensesByYearAndMonth = {};
 
             // Process all expenses and organize them by year and month
             for (var expense in state.myExpenses) {
@@ -139,7 +357,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                 // Add expense to the appropriate year and month
                 expensesByYearAndMonth[year]![month]!.add(expense);
               } catch (e) {
-                print("Error parsing date: ${expense['date']} - $e");
+                debugPrint("Error parsing date: ${expense['date']} - $e");
               }
             }
 
@@ -161,19 +379,12 @@ class _ExpensesPageState extends State<ExpensesPage> {
                       // Year sections
                       ...availableYears.map((year) {
                         // Get all months for this year that have data
-                        List<int> monthsWithData = expensesByYearAndMonth[year]!
-                            .keys
-                            .toList()
-                          ..sort((a, b) => b
-                              .compareTo(a)); // Sort months in descending order
+                        List<int> monthsWithData =
+                            expensesByYearAndMonth[year]!.keys.toList()..sort(
+                              (a, b) => b.compareTo(a),
+                            ); // Sort months in descending order
 
                         // Calculate year total
-                        int yearTotalExpense = 0;
-                        expensesByYearAndMonth[year]!
-                            .forEach((month, expenses) {
-                          yearTotalExpense += calculateTotalAmount(expenses);
-                        });
-
                         return Column(
                           children: [
                             // Year header
@@ -182,8 +393,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
                               child: BoxShadowWidget(
                                 boxShadowChild: Container(
                                   width: screenSize.width,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
                                   child: Center(
                                     child: Text(
                                       year.toString(),
@@ -202,8 +414,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
                               List<Map<String, dynamic>> monthExpenses =
                                   expensesByYearAndMonth[year]![month]!;
 
-                              int monthTotalExpense =
-                                  calculateTotalAmount(monthExpenses);
+                              int monthTotalExpense = calculateTotalAmount(
+                                monthExpenses,
+                              );
                               List<Map<String, dynamic>> aggregatedExpenses =
                                   aggregateList(monthExpenses);
 
@@ -217,8 +430,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                       setState(() {
                                         expandedYearMonth =
                                             expandedYearMonth == yearMonthKey
-                                                ? null
-                                                : yearMonthKey;
+                                            ? null
+                                            : yearMonthKey;
                                       });
                                     },
                                     child: ExpenseDataDisplay(
@@ -239,32 +452,38 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                         // Calculate percentage of total month expenses
                                         double percentage =
                                             monthTotalExpense != 0
-                                                ? (item["amount"] /
-                                                    monthTotalExpense *
-                                                    100)
-                                                : 0;
+                                            ? (item["amount"] /
+                                                  monthTotalExpense *
+                                                  100)
+                                            : 0;
                                         String subtitleText =
                                             "${percentage.toStringAsFixed(1)}%";
 
                                         // Filter expenses for this category and month
                                         List<Map<String, dynamic>>
-                                            categoryExpenses = monthExpenses
-                                                .where((expense) =>
-                                                    expense['name'] ==
-                                                    item["name"])
-                                                .toList();
+                                        categoryExpenses = monthExpenses
+                                            .where(
+                                              (expense) =>
+                                                  expense['name'] ==
+                                                  item["name"],
+                                            )
+                                            .toList();
 
                                         return GestureDetector(
                                           onTap: () {
-                                            homeBloc.add(OnChangeExpenseType(
-                                                expenseType: item["name"]));
+                                            homeBloc.add(
+                                              OnChangeExpenseType(
+                                                expenseType: item["name"],
+                                              ),
+                                            );
                                           },
                                           child: Column(
                                             children: [
                                               Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                        vertical: 5),
+                                                      vertical: 5,
+                                                    ),
                                                 child: BoxShadowWidget(
                                                   boxShadowChild: ListTile(
                                                     title: Text(
@@ -277,20 +496,21 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                                             FontWeight.w500,
                                                       ),
                                                     ),
-                                                    subtitle:
-                                                        Text(subtitleText),
+                                                    subtitle: Text(
+                                                      subtitleText,
+                                                    ),
                                                     leading: Container(
                                                       height: 55,
                                                       width: 55,
                                                       padding:
                                                           const EdgeInsets.all(
-                                                              10),
+                                                            10,
+                                                          ),
                                                       decoration: BoxDecoration(
-                                                        gradient:
-                                                            LinearGradient(
-                                                          colors: state
-                                                                  .gradientColorsList[
-                                                              index %
+                                                        gradient: LinearGradient(
+                                                          colors:
+                                                              state
+                                                                  .gradientColorsList[index %
                                                                   state
                                                                       .gradientColorsList
                                                                       .length],
@@ -300,12 +520,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                                               .bottomCenter,
                                                           stops: const [
                                                             0.3,
-                                                            1.0
+                                                            1.0,
                                                           ],
                                                         ),
                                                         borderRadius:
-                                                            BorderRadius
-                                                                .circular(50),
+                                                            BorderRadius.circular(
+                                                              50,
+                                                            ),
                                                       ),
                                                       child: Image.asset(
                                                         item["logo"],
@@ -334,53 +555,84 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                                   shrinkWrap: true,
                                                   itemCount:
                                                       categoryExpenses.length,
-                                                  itemBuilder:
-                                                      (context, index) {
+                                                  itemBuilder: (context, index) {
                                                     final expense =
                                                         categoryExpenses[index];
 
                                                     return Dismissible(
                                                       direction:
                                                           DismissDirection
-                                                              .startToEnd,
+                                                              .horizontal,
+                                                      confirmDismiss: (direction) async {
+                                                        if (direction ==
+                                                            DismissDirection
+                                                                .startToEnd) {
+                                                          return _confirmDeleteExpense(
+                                                            expense,
+                                                          );
+                                                        }
+                                                        await _showEditExpenseDialog(
+                                                          state,
+                                                          expense,
+                                                        );
+                                                        return false;
+                                                      },
                                                       background: Container(
                                                         color: errorRed,
                                                         alignment: Alignment
                                                             .centerLeft,
                                                         padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal: 20),
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 20,
+                                                            ),
                                                         child: const Icon(
-                                                            Icons.delete,
-                                                            color:
-                                                                Colors.white),
+                                                          Icons.delete,
+                                                          color: Colors.white,
+                                                        ),
                                                       ),
+                                                      secondaryBackground:
+                                                          Container(
+                                                            color: primaryColor,
+                                                            alignment: Alignment
+                                                                .centerRight,
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      20,
+                                                                ),
+                                                            child: const Icon(
+                                                              Icons.edit,
+                                                              color:
+                                                                  Colors.white,
+                                                            ),
+                                                          ),
                                                       onDismissed: (direction) {
                                                         homeBloc.add(
-                                                            RemoveExpenseEvent(
-                                                                expense:
-                                                                    expense));
+                                                          RemoveExpenseEvent(
+                                                            expense: expense,
+                                                          ),
+                                                        );
                                                         homeBloc.add(
-                                                            OnPageLoadEvents());
+                                                          OnPageLoadEvents(),
+                                                        );
                                                       },
                                                       key: Key(
-                                                          expense.toString()),
+                                                        expense.toString(),
+                                                      ),
                                                       child: Container(
-                                                        margin: const EdgeInsets
-                                                            .symmetric(
-                                                          vertical: 10,
-                                                        ),
+                                                        margin:
+                                                            const EdgeInsets.symmetric(
+                                                              vertical: 10,
+                                                            ),
                                                         padding:
-                                                            const EdgeInsets
-                                                                .only(left: 20),
+                                                            const EdgeInsets.only(
+                                                              left: 20,
+                                                            ),
                                                         child: BoxShadowWidget(
-                                                          boxShadowChild:
-                                                              ListTile(
+                                                          boxShadowChild: ListTile(
                                                             title: Text(
                                                               "${expense['title']}",
-                                                              style:
-                                                                  const TextStyle(
+                                                              style: const TextStyle(
                                                                 fontFamily:
                                                                     'Poppins',
                                                                 color: Colors
@@ -395,20 +647,30 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                                               "${expense['date']}",
                                                               style:
                                                                   const TextStyle(
-                                                                      fontSize:
-                                                                          12),
+                                                                    fontSize:
+                                                                        12,
+                                                                  ),
                                                             ),
-                                                            trailing: Text(
-                                                              "Rs. ${expense["amount"]}",
-                                                              style: TextStyle(
-                                                                fontFamily:
-                                                                    'Poppins',
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                color: errorRed,
-                                                                fontSize: 14,
-                                                              ),
+                                                            trailing: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Text(
+                                                                  "Rs. ${expense["amount"]}",
+                                                                  style: TextStyle(
+                                                                    fontFamily:
+                                                                        'Poppins',
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color:
+                                                                        errorRed,
+                                                                    fontSize:
+                                                                        14,
+                                                                  ),
+                                                                ),
+                                                              ],
                                                             ),
                                                           ),
                                                         ),
@@ -423,10 +685,10 @@ class _ExpensesPageState extends State<ExpensesPage> {
                                     ),
                                 ],
                               );
-                            }).toList(),
+                            }),
                           ],
                         );
-                      }).toList(),
+                      }),
 
                       // Total expenses summary
                       Container(
@@ -434,7 +696,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
                         child: BoxShadowWidget(
                           boxShadowChild: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 15),
+                              horizontal: 20,
+                              vertical: 15,
+                            ),
                             child: Column(
                               children: [
                                 Row(

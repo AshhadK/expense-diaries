@@ -35,11 +35,11 @@ class _ValidationResultsPageState extends State<ValidationResultsPage> {
           .get();
 
       final accountsData = accountsSnapshot.docs
-          .map((doc) => doc.data() as Map<String, dynamic>)
+          .map((doc) => doc.data())
           .toList();
 
       final expensesData = expensesSnapshot.docs
-          .map((doc) => doc.data() as Map<String, dynamic>)
+          .map((doc) => doc.data())
           .toList();
 
       List<Map<String, dynamic>> tempResults = [];
@@ -80,7 +80,7 @@ class _ValidationResultsPageState extends State<ValidationResultsPage> {
         isLoading = false;
         results = [];
       });
-      print("❌ Error during validation: $e");
+      debugPrint('Error during validation: $e');
     }
   }
 

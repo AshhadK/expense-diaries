@@ -14,13 +14,6 @@ import '../../../custom_widgets/dual_indicators.dart';
 import '../../../custom_widgets/home_icons.dart';
 import '../../../user_authentication/ui/login.dart';
 import '../../bloc/home_bloc.dart';
-import 'setup_page.dart';
-import 'second-validation.dart';
-import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
-import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'dart:io';
-import 'package:intl/intl.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -35,7 +28,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    homeBloc.add(OnPageLoadEvents());
+    // Let the login -> home transition paint before the bloc starts decoding
+    // and aggregating the stored lists, which used to freeze the login screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      homeBloc.add(OnPageLoadEvents());
+    });
   }
 
   // Future<void> _runTask() async {
@@ -72,6 +69,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     // _timer?.cancel();
+    homeBloc.close();
     super.dispose();
   }
 
@@ -80,10 +78,28 @@ class _HomePageState extends State<HomePage> {
     Size screenSize = MediaQuery.of(context).size;
     return BlocListener<HomeBloc, HomeState>(
       bloc: homeBloc,
+      listenWhen: (prev, curr) =>
+          prev.uuid != curr.uuid ||
+          (prev.status != curr.status &&
+              curr.status.isNotEmpty &&
+              curr.message.isNotEmpty),
       listener: (context, state) {
         if (state.uuid.isEmpty) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (context) => const Login()),
+          );
+          return;
+        }
+        if (state.status.isNotEmpty && state.message.isNotEmpty) {
+          final color = state.status == 'error' ? errorRed : successGreen;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: color,
+              content: Text(
+                state.message,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
           );
         }
       },
@@ -252,7 +268,7 @@ class _HomePageState extends State<HomePage> {
               builder: (context, state) {
                 if (state.status == 'loading') {
                   return Container(
-                    color: Colors.black.withOpacity(0.8),
+                    color: Colors.black.withValues(alpha: 0.8),
                     alignment: Alignment.center,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

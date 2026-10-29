@@ -4,19 +4,22 @@ import 'package:intl/intl.dart';
 
 class AddAccountBottomSheet extends StatefulWidget {
   final Function(Map<String, dynamic>) onAddAccount;
-  final Function(Map<String, dynamic>) onAddPayable;
-  final Function(Map<String, dynamic>) onAddReceivable;
-  final Function(String person, int amount, String title) onAddThirdPartyFund;
+  final Function(Map<String, dynamic> payable, Map<String, dynamic> account)
+  onAddPayable;
+  final Function(Map<String, dynamic> receivable, Map<String, dynamic> account)
+  onAddReceivable;
+  final Function(String person, int amount, String title, String accountName)
+  onAddThirdPartyFund;
   final List<Map<String, dynamic>> accountsList;
 
   const AddAccountBottomSheet({
-    Key? key,
+    super.key,
     required this.onAddAccount,
     required this.onAddPayable,
     required this.onAddReceivable,
     required this.onAddThirdPartyFund,
     required this.accountsList,
-  }) : super(key: key);
+  });
 
   @override
   State<AddAccountBottomSheet> createState() => _AddAccountBottomSheetState();
@@ -25,6 +28,23 @@ class AddAccountBottomSheet extends StatefulWidget {
 class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   String selectedType = 'account';
   String? selectedAccount;
+  String? selectedThirdPartyAccount;
+  String? selectedLedgerAccount;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedThirdPartyAccount = 'Bank Al Habib';
+    selectedAccount = 'Bank Al Habib';
+    selectedLedgerAccount = _defaultAccountName();
+  }
+
+  String? _defaultAccountName() {
+    final names = widget.accountsList.map((a) => a['name']?.toString());
+    if (names.contains('Bank Al Habib')) return 'Bank Al Habib';
+    return widget.accountsList.isEmpty ? null : widget.accountsList[0]['name'];
+  }
+
   final TextEditingController titleController = TextEditingController();
   final TextEditingController nameController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
@@ -37,59 +57,115 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     super.dispose();
   }
 
-  void _addItem() {
+  void _fail(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: Colors.red, content: Text(message)),
+    );
+  }
+
+  /// Returns the stored account map for [name], or null when it is gone from
+  /// the accounts list.
+  Map<String, dynamic>? _accountByName(String? name) {
+    if (name == null) return null;
+    for (final account in widget.accountsList) {
+      if (account['name']?.toString() == name) return account;
+    }
+    return null;
+  }
+
+  int? _positiveAmount() => int.tryParse(amountController.text.trim());
+
+  /// Payables and receivables move cash through the ledger categories so the
+  /// additions and settlements stay out of income and expenses.
+  bool _addLedgerEntry({required bool payable}) {
+    final person = nameController.text.trim();
+    final amount = _positiveAmount();
+    if (person.isEmpty) {
+      _fail('Enter the person name');
+      return false;
+    }
+    if (amount == null || amount <= 0) {
+      _fail('Enter a valid amount');
+      return false;
+    }
+    final account = _accountByName(selectedLedgerAccount);
+    if (account == null) {
+      _fail('Select an account');
+      return false;
+    }
+
+    DateTime currentDateTime = DateTime.now();
+    final entry = {
+      "id": currentDateTime.microsecondsSinceEpoch.toString(),
+      "name": person,
+      "amount": payable ? -amount : amount,
+      "category": payable ? 'payable' : 'receivable',
+      "date": DateFormat('dd-MMMM-yyyy').format(currentDateTime),
+      "time": DateFormat('hh:mm a').format(currentDateTime),
+    };
+
+    if (payable) {
+      widget.onAddPayable(entry, account);
+    } else {
+      widget.onAddReceivable(entry, account);
+    }
+    return true;
+  }
+
+  bool _addItem() {
     DateTime currentDateTime = DateTime.now();
     String date = DateFormat('dd-MMMM-yyyy').format(currentDateTime);
     String time = DateFormat('hh:mm a').format(currentDateTime);
 
     if (selectedType == 'account') {
-      if (selectedAccount != null &&
-          titleController.text.isNotEmpty &&
-          amountController.text.isNotEmpty) {
-        var selectedAccountData = widget.accountsList.firstWhere(
-          (account) => account['name'] == selectedAccount,
-          orElse: () => {
-            'name': 'Cash',
-            'logo': 'assets/images/banks/cash.png',
-          },
-        );
+      final amount = int.tryParse(amountController.text.trim());
+      if (selectedAccount == null ||
+          titleController.text.isEmpty ||
+          amount == null) {
+        _fail('Enter a title and a valid amount');
+        return false;
+      }
+      var selectedAccountData = widget.accountsList.firstWhere(
+        (account) => account['name'] == selectedAccount,
+        orElse: () => {
+          'name': 'Cash',
+          'logo': 'assets/images/banks/cash.png',
+        },
+      );
 
-        widget.onAddAccount({
-          "name": selectedAccount,
-          "logo": selectedAccountData['logo'],
-          "title": titleController.text,
-          "amount": int.parse(amountController.text),
-          "date": date,
-          "time": time,
-        });
-      }
+      widget.onAddAccount({
+        "name": selectedAccount,
+        "logo": selectedAccountData['logo'],
+        "title": titleController.text,
+        "amount": amount,
+        "date": date,
+        "time": time,
+      });
+      return true;
     } else if (selectedType == 'payable') {
-      if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
-        widget.onAddPayable({
-          "name": nameController.text,
-          "amount": -int.parse(amountController.text), // Negative for payables
-          "date": date,
-          "time": time,
-        });
-      }
+      return _addLedgerEntry(payable: true);
     } else if (selectedType == 'receivable') {
-      if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
-        widget.onAddReceivable({
-          "name": nameController.text,
-          "amount": int.parse(
-            amountController.text,
-          ), // Positive for receivables
-          "date": date,
-          "time": time,
-        });
-      }
+      return _addLedgerEntry(payable: false);
     } else if (selectedType == 'third_party') {
       final person = nameController.text.trim();
-      final amount = int.tryParse(amountController.text) ?? 0;
-      if (person.isNotEmpty && amount > 0) {
-        widget.onAddThirdPartyFund(person, amount, titleController.text.trim());
+      final amount = _positiveAmount() ?? 0;
+      if (person.isEmpty) {
+        _fail('Enter the person name');
+        return false;
       }
+      if (amount <= 0) {
+        _fail('Enter a valid amount');
+        return false;
+      }
+      widget.onAddThirdPartyFund(
+        person,
+        amount,
+        titleController.text.trim(),
+        selectedThirdPartyAccount ?? 'Cash',
+      );
+      return true;
     }
+    return true;
   }
 
   @override
@@ -140,7 +216,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                     vertical: 12,
                   ),
                 ),
-                value: selectedAccount,
+                initialValue: selectedAccount,
                 isExpanded: true,
                 items: widget.accountsList.map((account) {
                   return DropdownMenuItem<String>(
@@ -167,6 +243,30 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 ),
               ),
             ] else if (selectedType == 'third_party') ...[
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'Held In Account',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                initialValue: selectedThirdPartyAccount,
+                isExpanded: true,
+                items: widget.accountsList.map((account) {
+                  return DropdownMenuItem<String>(
+                    value: account['name'],
+                    child: Text(account['name']),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedThirdPartyAccount = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: nameController,
                 decoration: const InputDecoration(
@@ -202,6 +302,32 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                decoration: InputDecoration(
+                  labelText: selectedType == 'payable'
+                      ? 'Balance Added To Account'
+                      : 'Balance Deducted From Account',
+                  border: const OutlineInputBorder(),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                initialValue: selectedLedgerAccount,
+                isExpanded: true,
+                items: widget.accountsList.map((account) {
+                  return DropdownMenuItem<String>(
+                    value: account['name'],
+                    child: Text(account['name']),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedLedgerAccount = value;
+                  });
+                },
+              ),
             ],
             const SizedBox(height: 12),
             TextField(
@@ -232,8 +358,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: () {
-                    _addItem();
-                    Navigator.of(context).pop();
+                    if (_addItem()) Navigator.of(context).pop();
                   },
                   child: const Text('Add'),
                 ),

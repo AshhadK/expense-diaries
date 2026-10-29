@@ -23,6 +23,7 @@ class HomeState {
   final double debtPaidValue;
   final List<String> monthNames;
   final bool isObscure;
+  final bool isSalaryObscure;
   final bool hasRun;
   final String selectedAccount;
   final String selectedExpense;
@@ -112,6 +113,7 @@ class HomeState {
     this.tempBalance = 0,
     this.tempExpenseBalance = 0,
     this.isObscure = true,
+    this.isSalaryObscure = true,
     this.myAccounts = const [],
     this.savingsList = const [],
     this.myExpenses = const [],
@@ -152,7 +154,11 @@ class HomeState {
     this.icons = const [
       {"image_text": "accounts", "asset_name": '', "page": AccountsPage()},
       {"image_text": "deposit", "asset_name": '', "page": null},
-      {"image_text": "detailed","asset_name": '',"page": DetailedAccountsPage()},
+      {
+        "image_text": "detailed",
+        "asset_name": '',
+        "page": DetailedAccountsPage(),
+      },
       {"image_text": "transfer", "asset_name": '', "page": null},
       {"image_text": "expenses", "asset_name": '', "page": ExpensesPage()},
       {"image_text": "Add Expense", "asset_name": 'add_expense', "page": null},
@@ -162,15 +168,21 @@ class HomeState {
         "page": InvestmentsPage(),
       },
       {"image_text": 'savings', "asset_name": '', "page": SavingsPage()},
-      {"image_text": "cards", "asset_name": '', "page": CardsPage()},
+      // Temporarily hidden from home grid; feature logic untouched.
+      // {"image_text": "zakat", "asset_name": '', "page": ZakatPage()},
       {
         "image_text": "statements",
         "asset_name": '',
         "page": StatementSummaryPage(),
       },
+      {
+        "image_text": "analytics",
+        "asset_name": '',
+        "page": AnalyticsPage(),
+      },
       {"image_text": "profile", "asset_name": '', "page": ProfilePage()},
       {"image_text": "search", "asset_name": '', "page": SearchPage()},
-      {"image_text": "", "asset_name": '', "page": null},
+      // {"image_text": "loans", "asset_name": 'loan', "page": null},
     ],
     this.allAccounts = const [
       {"name": "Cash", "logo": "assets/images/banks/cash.png"},
@@ -198,10 +210,7 @@ class HomeState {
         "name": "Indoor Games",
         "logo": "assets/images/expenses/football-white.png",
       },
-      {
-        "name": "Gym Membership",
-        "logo": "assets/images/expenses/gym-white.png",
-      },
+      {"name": "Membership", "logo": "assets/images/expenses/gym-white.png"},
       {
         "name": "Top Up",
         "logo": "assets/images/expenses/mobile-top-up-white.png",
@@ -284,6 +293,7 @@ class HomeState {
     int? savingsBalance,
     int? profit,
     bool? isObscure,
+    bool? isSalaryObscure,
     int? debtPaid,
     String? uuid,
     String? selectedAccount,
@@ -340,7 +350,8 @@ class HomeState {
       cashFlowEarnedValue: cashFlowEarnedValue ?? this.cashFlowEarnedValue,
       cashFlowSpentValue: cashFlowSpentValue ?? this.cashFlowSpentValue,
       salary: salary ?? this.salary,
-      monthlyExternalIncome: monthlyExternalIncome ?? this.monthlyExternalIncome,
+      monthlyExternalIncome:
+          monthlyExternalIncome ?? this.monthlyExternalIncome,
       debtOwedValue: debtOwedValue ?? this.debtOwedValue,
       debtPaidValue: debtPaidValue ?? this.debtPaidValue,
       balanceValue: balanceValue ?? this.balanceValue,
@@ -353,6 +364,7 @@ class HomeState {
       tempExpenseBalance: tempExpenseBalance ?? this.tempExpenseBalance,
       expenseType: expenseType ?? this.expenseType,
       isObscure: isObscure ?? this.isObscure,
+      isSalaryObscure: isSalaryObscure ?? this.isSalaryObscure,
       message: message ?? this.message,
       allAccounts: allAccounts ?? this.allAccounts,
       hasRun: hasRun ?? this.hasRun,

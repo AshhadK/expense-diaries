@@ -4,10 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class FirebaseAccountsPage extends StatelessWidget {
   final String collectionName;
   const FirebaseAccountsPage({
-    Key? key,
+    super.key,
     this.collectionName =
         'imported_accounts_20250718_014506_1752785106445', // default, change as needed
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

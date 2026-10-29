@@ -23,6 +23,12 @@ class _BackupRestorationWidgetState extends State<BackupRestorationWidget> {
   }
 
   @override
+  void dispose() {
+    homeBloc.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(

@@ -86,7 +86,8 @@ class IconWidget extends StatelessWidget {
                 child: GestureDetector(
                   onTap: () {
                     if (page == null) {
-                      if (state.myAccounts.isEmpty || state.balanceValue == 0) {
+                      if (state.myAccounts.isEmpty ||
+                          state.aggregatedAccountsList.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             backgroundColor: errorRed,
@@ -142,12 +143,18 @@ class IconWidget extends StatelessWidget {
                             child: Image.asset(
                               "assets/images/${imageAsset.isEmpty ? imageText : imageAsset}.png",
                               errorBuilder: (context, error, stackTrace) {
-                                return const Center(
-                                  child: Icon(
-                                    Icons.help_outline,
-                                    color: Colors.black54,
-                                    size: 28,
-                                  ),
+                                return Center(
+                                  child: imageText == 'zakat'
+                                      ? Icon(
+                                          Icons.volunteer_activism,
+                                          color: primaryColor,
+                                          size: 28,
+                                        )
+                                      : const Icon(
+                                          Icons.help_outline,
+                                          color: Colors.black54,
+                                          size: 28,
+                                        ),
                                 );
                               },
                             ),
@@ -279,7 +286,12 @@ class IconWidget extends StatelessWidget {
   }
 }
 
-void showAlertDialog(BuildContext context, HomeBloc bloc, String type) {
+void showAlertDialog(
+  BuildContext context,
+  HomeBloc bloc,
+  String type, {
+  Map<String, dynamic>? ledgerEntry,
+}) {
   showDialog(
     context: context,
     barrierColor: const Color.fromARGB(220, 0, 0, 0),
@@ -289,7 +301,7 @@ void showAlertDialog(BuildContext context, HomeBloc bloc, String type) {
         builder: (context, state) {
           return AlertDialog(
             backgroundColor: _getBackgroundColor(type),
-            content: _getContentWidget(bloc, type),
+            content: _getContentWidget(bloc, type, ledgerEntry: ledgerEntry),
           );
         },
       );
@@ -302,7 +314,6 @@ Color _getBackgroundColor(String type) {
     case "investment_transfer":
     case "transfer":
     case "withdraw_investments":
-    case "loan":
     case "receivable_to_account":
     case "account_to_payable":
       return white;
@@ -311,7 +322,11 @@ Color _getBackgroundColor(String type) {
   }
 }
 
-Widget _getContentWidget(HomeBloc bloc, String type) {
+Widget _getContentWidget(
+  HomeBloc bloc,
+  String type, {
+  Map<String, dynamic>? ledgerEntry,
+}) {
   switch (type) {
     case "deposit":
       return DepositWidget(homeBloc: bloc, profit: false);
@@ -321,6 +336,10 @@ Widget _getContentWidget(HomeBloc bloc, String type) {
       return AddExpenseWidget(homeBloc: bloc);
     case "loan":
       return LoansWidget(homeBloc: bloc);
+    case "give_loan":
+      return LoanFormWidget(homeBloc: bloc, give: true);
+    case "borrow_loan":
+      return LoanFormWidget(homeBloc: bloc, give: false);
     case "investments":
       return DepositWidget(homeBloc: bloc, profit: true);
     case "investment_transfer":
@@ -333,6 +352,13 @@ Widget _getContentWidget(HomeBloc bloc, String type) {
       return TransferWidget(homeBloc: bloc, transferType: type);
     case "account_to_payable":
       return TransferWidget(homeBloc: bloc, transferType: type);
+    case "settle_payable":
+    case "collect_receivable":
+      return LedgerSettleWidget(
+        homeBloc: bloc,
+        entry: ledgerEntry ?? const {},
+        payable: type == "settle_payable",
+      );
     default:
       // Handle unexpected type
       return Center(child: Text('Unsupported type: $type'));

@@ -386,7 +386,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                 ),
                 if (state.isLoading)
                   Container(
-                    color: Colors.black.withOpacity(0.3),
+                    color: Colors.black.withValues(alpha: 0.3),
                     child: const Center(
                       child: CircularProgressIndicator(),
                     ),
@@ -406,7 +406,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('Select Month'),
-          content: Container(
+          content: SizedBox(
             width: double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -480,7 +480,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('Select Year'),
-          content: Container(
+          content: SizedBox(
             width: double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../constants/constants.dart';
 import '../../../custom_widgets/box_shadow_widget.dart';
 import '../../../custom_widgets/custom_add_button.dart';
+import '../../../custom_widgets/custom_dialogs.dart';
 import '../../../custom_widgets/custom_widgets.dart';
 import '../../bloc/home_bloc.dart';
 import 'home_page.dart';
@@ -39,14 +40,190 @@ class CustomPageState extends State<CustomPage> {
     return name != 'Al Meezan' && name != 'Pak Qatar';
   }
 
+  Future<void> _onCheckInPkr(
+    BuildContext context,
+    HomeState state,
+    Map<String, dynamic> item,
+  ) async {
+    if (!state.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.red,
+          content: Text('Connect to internet'),
+        ),
+      );
+      return;
+    }
+
+    final holdingType = item['holdingType']?.toString() ?? '';
+    final savingsId = item['id']?.toString() ?? '';
+    if (holdingType.isEmpty || savingsId.isEmpty) return;
+
+    if (holdingType == 'gold') {
+      final rateController = TextEditingController();
+      final double? rate = await showDialog<double>(
+        context: context,
+        barrierColor: const Color.fromARGB(220, 0, 0, 0),
+        builder: (ctx) {
+          return AlertDialog(
+            backgroundColor: primaryColor,
+            title: const Text(
+              'Gold Rate (24K)',
+              style: TextStyle(color: Colors.white),
+            ),
+            content: TextField(
+              controller: rateController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                hintText: 'PKR per gram (24K)',
+              ),
+            ),
+            actions: [
+              SizedBox(
+                width: 110,
+                child: ElevatedButton(
+                  onPressed: () {
+                    final parsed = double.tryParse(rateController.text.trim());
+                    Navigator.pop(ctx, parsed);
+                  },
+                  child: Text('Convert', style: TextStyle(color: primaryColor)),
+                ),
+              ),
+              SizedBox(
+                width: 110,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text('Cancel', style: TextStyle(color: primaryColor)),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+      if (rate == null || rate <= 0) return;
+      widget.homeBloc.add(
+        ConvertHoldingToPkr(savingsId: savingsId, goldRatePkrPerGram24k: rate),
+      );
+      return;
+    }
+
+    widget.homeBloc.add(ConvertHoldingToPkr(savingsId: savingsId));
+  }
+
+  Widget _trailingForItem(HomeState state, Map<String, dynamic> item) {
+    final holdingType = item['holdingType']?.toString() ?? '';
+    final amountRaw = item['amount'];
+    final int amount = amountRaw is int
+        ? amountRaw
+        : amountRaw is num
+        ? amountRaw.toInt()
+        : int.tryParse(amountRaw?.toString() ?? '') ?? 0;
+
+    if (widget.title == 'saving') {
+      final savingsName = item["name"]?.toString() ?? '';
+      final isInvestment =
+          savingsName == 'Al Meezan' || savingsName == 'Pak Qatar';
+
+      if (holdingType.isNotEmpty) {
+        return SizedBox(
+          width: 140,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                amount == 0 ? '-' : "Rs. $amount",
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                  color: successGreen,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              InkWell(
+                onTap: () => _onCheckInPkr(context, state, item),
+                child: Text(
+                  'Check in PKR',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      } else {
+        return SizedBox(
+          width: 140,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                "Rs. $amount",
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                  color: successGreen,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (!isInvestment)
+                InkWell(
+                  onTap: () {
+                    showWithdrawFromSavingsDialog(
+                      context,
+                      widget.homeBloc,
+                      item,
+                    );
+                  },
+                  child: Text(
+                    'Withdraw',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w600,
+                      color: primaryColor,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
+    }
+
+    return widget.title != 'expense'
+        ? Text(
+            "Rs. ${item["amount"]}",
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w600,
+              color: successGreen,
+              fontSize: 14,
+            ),
+          )
+        : Text(
+            "Rs. ${item["amount"]}",
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.w600,
+              color: errorRed,
+              fontSize: 14,
+            ),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        child: const Icon(Icons.grid_view_rounded),
-      ),
       appBar: AppBar(
         centerTitle: true,
         title: Text(
@@ -132,41 +309,132 @@ class CustomPageState extends State<CustomPage> {
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                vertical: 5,
-                                              ),
+                                                    vertical: 5,
+                                                  ),
                                               child: widget.title != 'expense'
                                                   ? _isDeletable(type["name"])
-                                                      ? Dismissible(
-                                                          key: ValueKey(
-                                                            '${widget.title}_${index}_${type["name"]}_${type["amount"]}_${type["date"] ?? ''}_${type["time"] ?? ''}',
-                                                          ),
-                                                          direction:
-                                                              DismissDirection
-                                                                  .startToEnd,
-                                                          background: Container(
-                                                            color: errorRed,
-                                                            alignment: Alignment
-                                                                .centerLeft,
-                                                            padding:
-                                                                const EdgeInsets.symmetric(
-                                                              horizontal: 20,
+                                                        ? Dismissible(
+                                                            key: ValueKey(
+                                                              '${widget.title}_${index}_${type["name"]}_${type["amount"]}_${type["date"] ?? ''}_${type["time"] ?? ''}',
                                                             ),
-                                                            child: const Icon(
-                                                              Icons.delete,
-                                                              color: Colors.white,
+                                                            direction:
+                                                                DismissDirection
+                                                                    .startToEnd,
+                                                            background: Container(
+                                                              color: errorRed,
+                                                              alignment: Alignment
+                                                                  .centerLeft,
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        20,
+                                                                  ),
+                                                              child: const Icon(
+                                                                Icons.delete,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
                                                             ),
-                                                          ),
-                                                          onDismissed: (_) {
-                                                            widget.onDismissed(
-                                                              type,
-                                                            );
-                                                          },
-                                                          child: BoxShadowWidget(
+                                                            onDismissed: (_) {
+                                                              widget
+                                                                  .onDismissed(
+                                                                    type,
+                                                                  );
+                                                            },
+                                                            child: BoxShadowWidget(
+                                                              boxShadowChild: ListTile(
+                                                                title: Text(
+                                                                  type["name"],
+                                                                  style: const TextStyle(
+                                                                    fontFamily:
+                                                                        'Poppins',
+                                                                    color: Colors
+                                                                        .black,
+                                                                    fontSize:
+                                                                        16,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w500,
+                                                                  ),
+                                                                ),
+                                                                subtitle:
+                                                                    widget.title ==
+                                                                        'expense'
+                                                                    ? Text(
+                                                                        subtitleText,
+                                                                      )
+                                                                    : null,
+                                                                leading:
+                                                                    widget.title ==
+                                                                        'expense'
+                                                                    ? Container(
+                                                                        height:
+                                                                            55,
+                                                                        width:
+                                                                            55,
+                                                                        padding:
+                                                                            const EdgeInsets.all(
+                                                                              10,
+                                                                            ),
+                                                                        decoration: BoxDecoration(
+                                                                          gradient: LinearGradient(
+                                                                            colors:
+                                                                                widget.gradientColorsList![index],
+                                                                            begin:
+                                                                                Alignment.topCenter,
+                                                                            end:
+                                                                                Alignment.bottomCenter,
+                                                                            stops: const [
+                                                                              0.3,
+                                                                              1.0,
+                                                                            ],
+                                                                          ),
+                                                                          borderRadius: BorderRadius.circular(
+                                                                            50,
+                                                                          ),
+                                                                        ),
+                                                                        child: Image.asset(
+                                                                          type["logo"],
+                                                                          fit: BoxFit
+                                                                              .fill,
+                                                                        ),
+                                                                      )
+                                                                    : SizedBox(
+                                                                        height:
+                                                                            55,
+                                                                        width:
+                                                                            55,
+                                                                        child: Image.asset(
+                                                                          type["logo"],
+                                                                          fit: BoxFit
+                                                                              .fill,
+                                                                        ),
+                                                                      ),
+                                                                trailing:
+                                                                    _trailingForItem(
+                                                                      state,
+                                                                      type,
+                                                                    ),
+                                                                onTap:
+                                                                    widget.title ==
+                                                                        'saving'
+                                                                    ? null
+                                                                    : () {
+                                                                        widget.homeBloc.add(
+                                                                          OnChangeExpenseType(
+                                                                            expenseType:
+                                                                                type["name"],
+                                                                          ),
+                                                                        );
+                                                                      },
+                                                              ),
+                                                            ),
+                                                          )
+                                                        : BoxShadowWidget(
                                                             boxShadowChild: ListTile(
                                                               title: Text(
                                                                 type["name"],
-                                                                style:
-                                                                    const TextStyle(
+                                                                style: const TextStyle(
                                                                   fontFamily:
                                                                       'Poppins',
                                                                   color: Colors
@@ -179,92 +447,150 @@ class CustomPageState extends State<CustomPage> {
                                                               ),
                                                               subtitle:
                                                                   widget.title ==
-                                                                          'expense'
-                                                                      ? Text(
-                                                                          subtitleText,
-                                                                        )
-                                                                      : null,
+                                                                      'expense'
+                                                                  ? Text(
+                                                                      subtitleText,
+                                                                    )
+                                                                  : null,
                                                               leading:
                                                                   widget.title ==
-                                                                          'expense'
-                                                                      ? Container(
-                                                                          height:
-                                                                              55,
-                                                                          width:
-                                                                              55,
-                                                                          padding:
-                                                                              const EdgeInsets.all(
+                                                                      'expense'
+                                                                  ? Container(
+                                                                      height:
+                                                                          55,
+                                                                      width: 55,
+                                                                      padding:
+                                                                          const EdgeInsets.all(
                                                                             10,
                                                                           ),
-                                                                          decoration:
-                                                                              BoxDecoration(
-                                                                            gradient:
-                                                                                LinearGradient(
-                                                                              colors: widget
-                                                                                  .gradientColorsList![index],
-                                                                              begin:
-                                                                                  Alignment.topCenter,
-                                                                              end:
-                                                                                  Alignment.bottomCenter,
-                                                                              stops: const [
-                                                                                0.3,
-                                                                                1.0,
-                                                                              ],
+                                                                      decoration: BoxDecoration(
+                                                                        gradient: LinearGradient(
+                                                                          colors:
+                                                                              widget.gradientColorsList![index],
+                                                                          begin:
+                                                                              Alignment.topCenter,
+                                                                          end: Alignment
+                                                                              .bottomCenter,
+                                                                          stops: const [
+                                                                            0.3,
+                                                                            1.0,
+                                                                          ],
+                                                                        ),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(
+                                                                              50,
                                                                             ),
-                                                                            borderRadius:
-                                                                                BorderRadius.circular(50),
-                                                                          ),
-                                                                          child:
-                                                                              Image.asset(
-                                                                            type["logo"],
-                                                                            fit:
-                                                                                BoxFit.fill,
-                                                                          ),
-                                                                        )
-                                                                      : SizedBox(
-                                                                          height:
-                                                                              55,
-                                                                          width:
-                                                                              55,
-                                                                          child:
-                                                                              Image.asset(
-                                                                            type["logo"],
-                                                                            fit:
-                                                                                BoxFit.fill,
-                                                                          ),
-                                                                        ),
+                                                                      ),
+                                                                      child: Image.asset(
+                                                                        type["logo"],
+                                                                        fit: BoxFit
+                                                                            .fill,
+                                                                      ),
+                                                                    )
+                                                                  : SizedBox(
+                                                                      height:
+                                                                          55,
+                                                                      width: 55,
+                                                                      child: Image.asset(
+                                                                        type["logo"],
+                                                                        fit: BoxFit
+                                                                            .fill,
+                                                                      ),
+                                                                    ),
                                                               trailing:
-                                                                  widget.title !=
-                                                                          'expense'
-                                                                      ? Text(
-                                                                          "Rs. ${type["amount"]}",
-                                                                          style:
-                                                                              TextStyle(
-                                                                            fontFamily:
-                                                                                'Poppins',
-                                                                            fontWeight:
-                                                                                FontWeight.w600,
-                                                                            color:
-                                                                                successGreen,
-                                                                            fontSize:
-                                                                                14,
-                                                                          ),
-                                                                        )
-                                                                      : Text(
-                                                                          "Rs. ${type["amount"]}",
-                                                                          style:
-                                                                              TextStyle(
-                                                                            fontFamily:
-                                                                                'Poppins',
-                                                                            fontWeight:
-                                                                                FontWeight.w600,
-                                                                            color:
-                                                                                errorRed,
-                                                                            fontSize:
-                                                                                14,
-                                                                          ),
+                                                                  _trailingForItem(
+                                                                    state,
+                                                                    type,
+                                                                  ),
+                                                              onTap:
+                                                                  widget.title ==
+                                                                      'saving'
+                                                                  ? null
+                                                                  : () {
+                                                                      widget.homeBloc.add(
+                                                                        OnChangeExpenseType(
+                                                                          expenseType:
+                                                                              type["name"],
                                                                         ),
-                                                              onTap: () {
+                                                                      );
+                                                                    },
+                                                            ),
+                                                          )
+                                                  : BoxShadowWidget(
+                                                      boxShadowChild: ListTile(
+                                                        title: Text(
+                                                          type["name"],
+                                                          style:
+                                                              const TextStyle(
+                                                                fontFamily:
+                                                                    'Poppins',
+                                                                color: Colors
+                                                                    .black,
+                                                                fontSize: 16,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                              ),
+                                                        ),
+                                                        subtitle:
+                                                            widget.title ==
+                                                                'expense'
+                                                            ? Text(subtitleText)
+                                                            : null,
+                                                        leading:
+                                                            widget.title ==
+                                                                'expense'
+                                                            ? Container(
+                                                                height: 55,
+                                                                width: 55,
+                                                                padding:
+                                                                    const EdgeInsets.all(
+                                                                      10,
+                                                                    ),
+                                                                decoration: BoxDecoration(
+                                                                  gradient: LinearGradient(
+                                                                    colors: widget
+                                                                        .gradientColorsList![index],
+                                                                    begin: Alignment
+                                                                        .topCenter,
+                                                                    end: Alignment
+                                                                        .bottomCenter,
+                                                                    stops:
+                                                                        const [
+                                                                          0.3,
+                                                                          1.0,
+                                                                        ],
+                                                                  ),
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        50,
+                                                                      ),
+                                                                ),
+                                                                child: Image.asset(
+                                                                  type["logo"],
+                                                                  fit: BoxFit
+                                                                      .fill,
+                                                                ),
+                                                              )
+                                                            : SizedBox(
+                                                                height: 55,
+                                                                width: 55,
+                                                                child: Image.asset(
+                                                                  type["logo"],
+                                                                  fit: BoxFit
+                                                                      .fill,
+                                                                ),
+                                                              ),
+                                                        trailing:
+                                                            _trailingForItem(
+                                                              state,
+                                                              type,
+                                                            ),
+                                                        onTap:
+                                                            widget.title ==
+                                                                'saving'
+                                                            ? null
+                                                            : () {
                                                                 widget.homeBloc.add(
                                                                   OnChangeExpenseType(
                                                                     expenseType:
@@ -272,225 +598,6 @@ class CustomPageState extends State<CustomPage> {
                                                                   ),
                                                                 );
                                                               },
-                                                            ),
-                                                          ),
-                                                        )
-                                                      : BoxShadowWidget(
-                                                          boxShadowChild: ListTile(
-                                                            title: Text(
-                                                              type["name"],
-                                                              style:
-                                                                  const TextStyle(
-                                                                fontFamily:
-                                                                    'Poppins',
-                                                                color:
-                                                                    Colors.black,
-                                                                fontSize: 16,
-                                                                fontWeight:
-                                                                    FontWeight.w500,
-                                                              ),
-                                                            ),
-                                                            subtitle:
-                                                                widget.title ==
-                                                                        'expense'
-                                                                    ? Text(
-                                                                        subtitleText)
-                                                                    : null,
-                                                            leading:
-                                                                widget.title ==
-                                                                        'expense'
-                                                                    ? Container(
-                                                                        height:
-                                                                            55,
-                                                                        width:
-                                                                            55,
-                                                                        padding:
-                                                                            const EdgeInsets.all(
-                                                                          10,
-                                                                        ),
-                                                                        decoration:
-                                                                            BoxDecoration(
-                                                                          gradient:
-                                                                              LinearGradient(
-                                                                            colors:
-                                                                                widget.gradientColorsList![index],
-                                                                            begin:
-                                                                                Alignment.topCenter,
-                                                                            end:
-                                                                                Alignment.bottomCenter,
-                                                                            stops: const [
-                                                                              0.3,
-                                                                              1.0,
-                                                                            ],
-                                                                          ),
-                                                                          borderRadius:
-                                                                              BorderRadius.circular(50),
-                                                                        ),
-                                                                        child:
-                                                                            Image.asset(
-                                                                          type["logo"],
-                                                                          fit:
-                                                                              BoxFit.fill,
-                                                                        ),
-                                                                      )
-                                                                    : SizedBox(
-                                                                        height:
-                                                                            55,
-                                                                        width:
-                                                                            55,
-                                                                        child:
-                                                                            Image.asset(
-                                                                          type["logo"],
-                                                                          fit:
-                                                                              BoxFit.fill,
-                                                                        ),
-                                                                      ),
-                                                            trailing:
-                                                                widget.title !=
-                                                                        'expense'
-                                                                    ? Text(
-                                                                        "Rs. ${type["amount"]}",
-                                                                        style:
-                                                                            TextStyle(
-                                                                          fontFamily:
-                                                                              'Poppins',
-                                                                          fontWeight:
-                                                                              FontWeight.w600,
-                                                                          color:
-                                                                              successGreen,
-                                                                          fontSize:
-                                                                              14,
-                                                                        ),
-                                                                      )
-                                                                    : Text(
-                                                                        "Rs. ${type["amount"]}",
-                                                                        style:
-                                                                            TextStyle(
-                                                                          fontFamily:
-                                                                              'Poppins',
-                                                                          fontWeight:
-                                                                              FontWeight.w600,
-                                                                          color:
-                                                                              errorRed,
-                                                                          fontSize:
-                                                                              14,
-                                                                        ),
-                                                                      ),
-                                                            onTap: () {
-                                                              widget.homeBloc.add(
-                                                                OnChangeExpenseType(
-                                                                  expenseType:
-                                                                      type["name"],
-                                                                ),
-                                                              );
-                                                            },
-                                                          ),
-                                                        )
-                                                  : BoxShadowWidget(
-                                                      boxShadowChild: ListTile(
-                                                        title: Text(
-                                                          type["name"],
-                                                          style:
-                                                              const TextStyle(
-                                                            fontFamily: 'Poppins',
-                                                            color: Colors.black,
-                                                            fontSize: 16,
-                                                            fontWeight:
-                                                                FontWeight.w500,
-                                                          ),
-                                                        ),
-                                                        subtitle:
-                                                            widget.title ==
-                                                                    'expense'
-                                                                ? Text(
-                                                                    subtitleText)
-                                                                : null,
-                                                        leading:
-                                                            widget.title ==
-                                                                    'expense'
-                                                                ? Container(
-                                                                    height: 55,
-                                                                    width: 55,
-                                                                    padding:
-                                                                        const EdgeInsets
-                                                                            .all(
-                                                                      10,
-                                                                    ),
-                                                                    decoration:
-                                                                        BoxDecoration(
-                                                                      gradient:
-                                                                          LinearGradient(
-                                                                        colors: widget
-                                                                            .gradientColorsList![index],
-                                                                        begin: Alignment
-                                                                            .topCenter,
-                                                                        end: Alignment
-                                                                            .bottomCenter,
-                                                                        stops: const [
-                                                                          0.3,
-                                                                          1.0,
-                                                                        ],
-                                                                      ),
-                                                                      borderRadius:
-                                                                          BorderRadius
-                                                                              .circular(50),
-                                                                    ),
-                                                                    child:
-                                                                        Image.asset(
-                                                                      type[
-                                                                          "logo"],
-                                                                      fit: BoxFit
-                                                                          .fill,
-                                                                    ),
-                                                                  )
-                                                                : SizedBox(
-                                                                    height: 55,
-                                                                    width: 55,
-                                                                    child:
-                                                                        Image.asset(
-                                                                      type["logo"],
-                                                                      fit: BoxFit
-                                                                          .fill,
-                                                                    ),
-                                                                  ),
-                                                        trailing: widget.title !=
-                                                                'expense'
-                                                            ? Text(
-                                                                "Rs. ${type["amount"]}",
-                                                                style:
-                                                                    TextStyle(
-                                                                  fontFamily:
-                                                                      'Poppins',
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  color:
-                                                                      successGreen,
-                                                                  fontSize: 14,
-                                                                ),
-                                                              )
-                                                            : Text(
-                                                                "Rs. ${type["amount"]}",
-                                                                style:
-                                                                    TextStyle(
-                                                                  fontFamily:
-                                                                      'Poppins',
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w600,
-                                                                  color:
-                                                                      errorRed,
-                                                                  fontSize: 14,
-                                                                ),
-                                                              ),
-                                                        onTap: () {
-                                                          widget.homeBloc.add(
-                                                            OnChangeExpenseType(
-                                                              expenseType:
-                                                                  type["name"],
-                                                            ),
-                                                          );
-                                                        },
                                                       ),
                                                     ),
                                             ),
@@ -510,34 +617,34 @@ class CustomPageState extends State<CustomPage> {
                                                   return Container(
                                                     margin:
                                                         const EdgeInsets.symmetric(
-                                                      vertical: 10,
-                                                    ),
+                                                          vertical: 10,
+                                                        ),
                                                     padding:
                                                         const EdgeInsets.only(
-                                                      left: 20,
-                                                    ),
+                                                          left: 20,
+                                                        ),
                                                     child: BoxShadowWidget(
                                                       boxShadowChild: ListTile(
                                                         title: Text(
                                                           "${type['title']}",
                                                           style:
                                                               const TextStyle(
-                                                            fontFamily:
-                                                                'Poppins',
-                                                            color: Colors
-                                                                .black,
-                                                            fontSize: 15,
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .w500,
-                                                          ),
+                                                                fontFamily:
+                                                                    'Poppins',
+                                                                color: Colors
+                                                                    .black,
+                                                                fontSize: 15,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                              ),
                                                         ),
                                                         subtitle: Text(
                                                           "${type['date']}",
                                                           style:
                                                               const TextStyle(
-                                                            fontSize: 12,
-                                                          ),
+                                                                fontSize: 12,
+                                                              ),
                                                         ),
                                                         trailing: Text(
                                                           "Rs. ${type["amount"]}",

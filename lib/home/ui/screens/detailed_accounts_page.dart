@@ -8,7 +8,9 @@ import '../../bloc/home_bloc.dart';
 import 'home_page.dart';
 
 class DetailedAccountsPage extends StatefulWidget {
-  const DetailedAccountsPage({super.key});
+  final String? accountName;
+
+  const DetailedAccountsPage({super.key, this.accountName});
 
   @override
   State<DetailedAccountsPage> createState() => _DetailedAccountsPageState();
@@ -44,11 +46,31 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     return name == 'Al Meezan' || name == 'Pak Qatar';
   }
 
+  bool _isThirdPartyRelated(Map<String, dynamic> tx) {
+    final category = tx['category']?.toString().toLowerCase() ?? '';
+    if (category == 'third_party' ||
+        category == 'third party' ||
+        category == 'thirdparty') {
+      return true;
+    }
+    final title = tx['title']?.toString().toLowerCase() ?? '';
+    if (title.contains('third party') ||
+        title.contains('thirdparty') ||
+        title.contains('3rd party')) {
+      return true;
+    }
+    return false;
+  }
+
   DateTime? _parseTxDateTime(Map<String, dynamic> tx) {
     final dateString = tx['date']?.toString() ?? '';
     final timeString = tx['time']?.toString() ?? '';
-    if (dateString.isEmpty || timeString.isEmpty) return null;
+    if (dateString.isEmpty) return null;
     try {
+      // Legacy rows can carry a date with no time; they must not vanish.
+      if (timeString.isEmpty) {
+        return DateFormat('dd-MMMM-yyyy').parse(dateString);
+      }
       return _dateTimeFormat.parse('$dateString $timeString');
     } catch (_) {
       return null;
@@ -105,9 +127,10 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     final Map<String, Set<String>> negativeByKey = {};
     final Set<String> deletedKeys = {};
     for (final tx in accounts) {
+      if (_isThirdPartyRelated(tx)) continue;
       final dateString = tx['date']?.toString() ?? '';
       final timeString = tx['time']?.toString() ?? '';
-      if (dateString.isEmpty || timeString.isEmpty) continue;
+      if (dateString.isEmpty) continue;
       final accountName = tx['name']?.toString() ?? '';
       final title = tx['title']?.toString() ?? '';
       if (title == 'Deleted' && accountName.isNotEmpty) {
@@ -141,15 +164,23 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
 
     final List<Map<String, dynamic>> deposits = [];
     for (final tx in accounts) {
+      if (_isThirdPartyRelated(tx)) continue;
+      if (widget.accountName != null &&
+          widget.accountName!.isNotEmpty &&
+          (tx['name']?.toString() ?? '') != widget.accountName) {
+        continue;
+      }
       final amount = _txAmount(tx);
       if (amount <= 0) continue;
 
       final title = tx['title']?.toString() ?? '';
       if (title == 'Recovered') continue;
+      final category = (tx['category']?.toString() ?? '').toLowerCase();
+      if (category == 'loan') continue;
 
       final dateString = tx['date']?.toString() ?? '';
       final timeString = tx['time']?.toString() ?? '';
-      if (dateString.isEmpty || timeString.isEmpty) continue;
+      if (dateString.isEmpty) continue;
 
       final key = '$dateString $timeString|$amount';
       final accountName = tx['name']?.toString() ?? '';
@@ -179,6 +210,30 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     return deposits;
   }
 
+  // Display-only mirror of the October salary (credited to Allied Bank, so
+  // this page shows no October activity). There is no stored row behind it —
+  // it must stay non-editable, non-deletable, and only renders while the
+  // real Allied Bank salary row exists.
+  Map<String, dynamic>? _octoberSalaryDisplayRow(HomeState state) {
+    if (widget.accountName != 'Bank Al Habib') return null;
+    final salaryExists = state.myAccounts.any((tx) {
+      final title = tx['title']?.toString() ?? '';
+      final date = tx['date']?.toString() ?? '';
+      return title == 'Salary Cr' &&
+          _txAmount(tx) == 98136 &&
+          date.contains('October-2026');
+    });
+    if (!salaryExists) return null;
+    return {
+      'name': 'Bank Al Habib',
+      'title': 'Salary Cr',
+      'amount': 98136,
+      'date': '11-October-2026',
+      'time': '10:38 PM',
+      '_displayOnly': true,
+    };
+  }
+
   Future<bool> _confirmDeleteDeposit({
     required HomeState state,
     required Map<String, dynamic> tx,
@@ -203,13 +258,16 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: errorRed,
-          content: const Text('Insufficient total balance to delete this entry'),
+          content: const Text(
+            'Insufficient total balance to delete this entry',
+          ),
         ),
       );
       return false;
     }
 
-    final ok = await showDialog<bool>(
+    final ok =
+        await showDialog<bool>(
           context: context,
           builder: (context) {
             return AlertDialog(
@@ -370,312 +428,472 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     return _monthLabelFormat.format(DateTime(year, month, 1));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<HomeBloc, HomeState>(
-      bloc: homeBloc,
-      builder: (context, state) {
-        final allDeposits = _externalDepositsAllTime(state);
-        final filteredDeposits = _applyTimeFilter(allDeposits);
-        final totalAllTime = _sumAmounts(allDeposits);
-        final totalFiltered = _sumAmounts(filteredDeposits);
+  Future<void> _showEditTxDialog(
+    BuildContext context,
+    HomeState state,
+    Map<String, dynamic> tx,
+  ) async {
+    final int currentAmount = _txAmount(tx);
+    final amountCtrl = TextEditingController(text: currentAmount.toString());
+    final focusNode = FocusNode();
 
-        final investmentDeposits =
-            filteredDeposits.where(_isInvestmentRelated).toList();
-        final nonInvestmentDeposits =
-            filteredDeposits.where((tx) => !_isInvestmentRelated(tx)).toList();
-
-        final grouped = _groupByYearMonth(nonInvestmentDeposits);
-        final groupedInvestments = _groupByYearMonth(investmentDeposits);
-        final keys = grouped.keys.toList()
-          ..sort((a, b) {
-            final aParts = a.split('-');
-            final bParts = b.split('-');
-            final aYear = int.tryParse(aParts.first) ?? 0;
-            final aMonth = int.tryParse(aParts.length > 1 ? aParts[1] : '') ?? 0;
-            final bYear = int.tryParse(bParts.first) ?? 0;
-            final bMonth = int.tryParse(bParts.length > 1 ? bParts[1] : '') ?? 0;
-            if (aYear != bYear) return bYear.compareTo(aYear);
-            return bMonth.compareTo(aMonth);
-          });
-        final investmentKeys = groupedInvestments.keys.toList()
-          ..sort((a, b) {
-            final aParts = a.split('-');
-            final bParts = b.split('-');
-            final aYear = int.tryParse(aParts.first) ?? 0;
-            final aMonth = int.tryParse(aParts.length > 1 ? aParts[1] : '') ?? 0;
-            final bYear = int.tryParse(bParts.first) ?? 0;
-            final bMonth = int.tryParse(bParts.length > 1 ? bParts[1] : '') ?? 0;
-            if (aYear != bYear) return bYear.compareTo(aYear);
-            return bMonth.compareTo(aMonth);
-          });
-
-        return Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            title: Text(
-              "DETAILED ACCOUNTS",
-              style: TextStyle(
-                color: primaryColor,
-                fontFamily: 'Poppins',
-                fontWeight: FontWeight.w900,
-                fontSize: 20,
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Transaction'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Account: ${tx['name'] ?? ''}',
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
               ),
-            ),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (context) => const HomePage()),
-                );
-              },
-            ),
-          ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              homeBloc.add(OnPageLoadEvents());
-              return Future.delayed(const Duration(milliseconds: 300));
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        BoxShadowBalanceWidget(
-                          balanceType: 'Deposited (All Time)',
-                          value: totalAllTime,
-                        ),
-                        BoxShadowBalanceWidget(
-                          balanceType: 'Deposited (Filter)',
-                          value: totalFiltered,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Show:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: primaryColor,
-                          ),
-                        ),
-                        DropdownButton<String>(
-                          value: _selectedFilter,
-                          onChanged: (value) {
-                            if (value == null) return;
-                            setState(() {
-                              _selectedFilter = value;
-                            });
-                          },
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'this_month',
-                              child: Text('This Month'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'previous_month',
-                              child: Text('Previous Month'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'all_time',
-                              child: Text('All Time'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-                    // if (investmentDeposits.isNotEmpty) ...[
-                    //   Text(
-                    //     'Investments (Monthly Combined)',
-                    //     style: TextStyle(
-                    //       fontWeight: FontWeight.bold,
-                    //       color: primaryColor,
-                    //     ),
-                    //   ),
-                    //   const SizedBox(height: 10),
-                    //   Column(
-                    //     children: investmentKeys.map((key) {
-                    //       final monthTx = groupedInvestments[key] ?? [];
-                    //       final monthTotal = _sumAmounts(monthTx);
-                    //       return Container(
-                    //         margin: const EdgeInsets.only(bottom: 12),
-                    //         padding: const EdgeInsets.symmetric(vertical: 10),
-                    //         decoration: BoxDecoration(
-                    //           color: primaryColor,
-                    //           borderRadius: BorderRadius.circular(10),
-                    //         ),
-                    //         child: Row(
-                    //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    //           children: [
-                    //             Padding(
-                    //               padding:
-                    //                   const EdgeInsets.symmetric(horizontal: 12),
-                    //               child: Text(
-                    //                 _yearMonthLabel(key),
-                    //                 style: TextStyle(
-                    //                   color: white,
-                    //                   fontWeight: FontWeight.bold,
-                    //                 ),
-                    //               ),
-                    //             ),
-                    //             Padding(
-                    //               padding:
-                    //                   const EdgeInsets.symmetric(horizontal: 12),
-                    //               child: Text(
-                    //                 "+ Rs. $monthTotal",
-                    //                 style: TextStyle(
-                    //                   color: white,
-                    //                   fontWeight: FontWeight.bold,
-                    //                 ),
-                    //               ),
-                    //             ),
-                    //           ],
-                    //         ),
-                    //       );
-                    //     }).toList(),
-                    //   ),
-                    //   const SizedBox(height: 10),
-                    // ],
-                    if (nonInvestmentDeposits.isEmpty &&
-                        investmentDeposits.isEmpty)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20.0),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.payments_outlined,
-                                size: 64,
-                                color: Colors.grey[400],
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                "No deposits found for this period",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey[700],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      Column(
-                        children: keys.map((key) {
-                          final monthTx = grouped[key] ?? [];
-                          final monthTotal = _sumAmounts(monthTx);
-
-                          final isExpanded = _expandedYearMonth == key;
-                          return Column(
-                            children: [
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _expandedYearMonth = isExpanded ? null : key;
-                                  });
-                                },
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: primaryColor,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                                        child: Text(
-                                          _yearMonthLabel(key),
-                                          style: TextStyle(
-                                            color: white,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                                        child: Text(
-                                          "+ Rs. $monthTotal",
-                                          style: TextStyle(
-                                            color: white,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (isExpanded)
-                                ListView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: monthTx.length,
-                                  itemBuilder: (context, index) {
-                                    final tx = monthTx[index];
-                                    final title = tx['name']?.toString() ?? '';
-                                    final subtitle = tx['title']?.toString() ?? '';
-                                    final amount = _txAmount(tx);
-                                    final balance = _txBalance(tx);
-                                    final time = tx['time']?.toString() ?? '';
-                                    return Dismissible(
-                                      key: ValueKey(
-                                        '${tx['name']}|${tx['date']}|${tx['time']}|${tx['amount']}|${tx['title']}',
-                                      ),
-                                      direction: DismissDirection.endToStart,
-                                      background: Container(
-                                        alignment: Alignment.centerRight,
-                                        padding: const EdgeInsets.only(right: 20),
-                                        color: errorRed,
-                                        child: const Icon(
-                                          Icons.delete,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      confirmDismiss: (_) async {
-                                        return _confirmDeleteDeposit(
-                                          state: state,
-                                          tx: tx,
-                                        );
-                                      },
-                                      child: TransactionsDataDisplay(
-                                        type: 'account',
-                                        time: time,
-                                        title: title,
-                                        subtitle: subtitle,
-                                        amount: amount,
-                                        balance: balance,
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
-                          );
-                        }).toList(),
-                      ),
-                    const SizedBox(height: 40),
-                  ],
+              const SizedBox(height: 4),
+              Text(
+                'Title: ${tx['title'] ?? ''}',
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: amountCtrl,
+                focusNode: focusNode,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Amount',
+                  border: OutlineInputBorder(),
+                  prefixText: 'Rs. ',
+                  helperText: 'Negative = deduction, Positive = deposit',
                 ),
               ),
+              const SizedBox(height: 12),
+              const Text(
+                'If this entry is part of a transfer, the paired entry will be adjusted automatically. If source account has insufficient funds, update will fail.',
+                style: TextStyle(fontSize: 11, color: Colors.black45),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (result != true) {
+      amountCtrl.dispose();
+      focusNode.dispose();
+      return;
+    }
+    final parsed = int.tryParse(amountCtrl.text.trim());
+    if (!context.mounted) {
+      amountCtrl.dispose();
+      focusNode.dispose();
+      return;
+    }
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: errorRed,
+          content: Text('Enter a valid number'),
+        ),
+      );
+      amountCtrl.dispose();
+      focusNode.dispose();
+      return;
+    }
+    homeBloc.add(
+      UpdateAccountTransactionEvent(originalEntry: tx, updatedAmount: parsed),
+    );
+    homeBloc.add(OnPageLoadEvents());
+    Future.delayed(const Duration(milliseconds: 300), () {
+      amountCtrl.dispose();
+      focusNode.dispose();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<HomeBloc, HomeState>(
+      bloc: homeBloc,
+      listenWhen: (prev, curr) =>
+          prev.status != curr.status &&
+          curr.status.isNotEmpty &&
+          curr.message.isNotEmpty,
+      listener: (context, state) {
+        final color = state.status == 'error' ? errorRed : successGreen;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: color,
+            content: Text(
+              state.message,
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         );
       },
+      child: BlocBuilder<HomeBloc, HomeState>(
+        bloc: homeBloc,
+        builder: (context, state) {
+          final allDeposits = _externalDepositsAllTime(state);
+          final salaryRow = _octoberSalaryDisplayRow(state);
+          final displayedDeposits = <Map<String, dynamic>>[
+            ...allDeposits,
+            if (salaryRow != null) salaryRow,
+          ];
+          final filteredDeposits = _applyTimeFilter(displayedDeposits);
+          final totalAllTime = _sumAmounts(allDeposits);
+          final totalFiltered = _sumAmounts(filteredDeposits);
+
+          final investmentDeposits = filteredDeposits
+              .where(_isInvestmentRelated)
+              .toList();
+          final nonInvestmentDeposits = filteredDeposits
+              .where((tx) => !_isInvestmentRelated(tx))
+              .toList();
+
+          final grouped = _groupByYearMonth(nonInvestmentDeposits);
+          final keys = grouped.keys.toList()
+            ..sort((a, b) {
+              final aParts = a.split('-');
+              final bParts = b.split('-');
+              final aYear = int.tryParse(aParts.first) ?? 0;
+              final aMonth =
+                  int.tryParse(aParts.length > 1 ? aParts[1] : '') ?? 0;
+              final bYear = int.tryParse(bParts.first) ?? 0;
+              final bMonth =
+                  int.tryParse(bParts.length > 1 ? bParts[1] : '') ?? 0;
+              if (aYear != bYear) return bYear.compareTo(aYear);
+              return bMonth.compareTo(aMonth);
+            });
+          return Scaffold(
+            appBar: AppBar(
+              centerTitle: true,
+              title: Text(
+                widget.accountName == null || widget.accountName!.isEmpty
+                    ? "DETAILED ACCOUNTS"
+                    : "DETAILED: ${widget.accountName}",
+                style: TextStyle(
+                  color: primaryColor,
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                ),
+              ),
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (context) => const HomePage()),
+                  );
+                },
+              ),
+            ),
+            body: RefreshIndicator(
+              onRefresh: () async {
+                homeBloc.add(OnPageLoadEvents());
+                return Future.delayed(const Duration(milliseconds: 300));
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          BoxShadowBalanceWidget(
+                            balanceType: 'Deposited (All Time)',
+                            value: totalAllTime,
+                          ),
+                          BoxShadowBalanceWidget(
+                            balanceType: 'Deposited (Filter)',
+                            value: totalFiltered,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 15),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Show:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: primaryColor,
+                            ),
+                          ),
+                          DropdownButton<String>(
+                            value: _selectedFilter,
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() {
+                                _selectedFilter = value;
+                              });
+                            },
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'this_month',
+                                child: Text('This Month'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'previous_month',
+                                child: Text('Previous Month'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'all_time',
+                                child: Text('All Time'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 15),
+                      // if (investmentDeposits.isNotEmpty) ...[
+                      //   Text(
+                      //     'Investments (Monthly Combined)',
+                      //     style: TextStyle(
+                      //       fontWeight: FontWeight.bold,
+                      //       color: primaryColor,
+                      //     ),
+                      //   ),
+                      //   const SizedBox(height: 10),
+                      //   Column(
+                      //     children: investmentKeys.map((key) {
+                      //       final monthTx = groupedInvestments[key] ?? [];
+                      //       final monthTotal = _sumAmounts(monthTx);
+                      //       return Container(
+                      //         margin: const EdgeInsets.only(bottom: 12),
+                      //         padding: const EdgeInsets.symmetric(vertical: 10),
+                      //         decoration: BoxDecoration(
+                      //           color: primaryColor,
+                      //           borderRadius: BorderRadius.circular(10),
+                      //         ),
+                      //         child: Row(
+                      //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      //           children: [
+                      //             Padding(
+                      //               padding:
+                      //                   const EdgeInsets.symmetric(horizontal: 12),
+                      //               child: Text(
+                      //                 _yearMonthLabel(key),
+                      //                 style: TextStyle(
+                      //                   color: white,
+                      //                   fontWeight: FontWeight.bold,
+                      //                 ),
+                      //               ),
+                      //             ),
+                      //             Padding(
+                      //               padding:
+                      //                   const EdgeInsets.symmetric(horizontal: 12),
+                      //               child: Text(
+                      //                 "+ Rs. $monthTotal",
+                      //                 style: TextStyle(
+                      //                   color: white,
+                      //                   fontWeight: FontWeight.bold,
+                      //                 ),
+                      //               ),
+                      //             ),
+                      //           ],
+                      //         ),
+                      //       );
+                      //     }).toList(),
+                      //   ),
+                      //   const SizedBox(height: 10),
+                      // ],
+                      if (nonInvestmentDeposits.isEmpty &&
+                          investmentDeposits.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20.0),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.payments_outlined,
+                                  size: 64,
+                                  color: Colors.grey[400],
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  "No deposits found for this period",
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.grey[700],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        Column(
+                          children: keys.map((key) {
+                            final monthTx = grouped[key] ?? [];
+                            final monthTotal = _sumAmounts(monthTx);
+
+                            final isExpanded = _expandedYearMonth == key;
+                            return Column(
+                              children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _expandedYearMonth = isExpanded
+                                          ? null
+                                          : key;
+                                    });
+                                  },
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: primaryColor,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          child: Text(
+                                            _yearMonthLabel(key),
+                                            style: TextStyle(
+                                              color: white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          child: Text(
+                                            "+ Rs. $monthTotal",
+                                            style: TextStyle(
+                                              color: white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (isExpanded)
+                                  ListView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    itemCount: monthTx.length,
+                                    itemBuilder: (context, index) {
+                                      final tx = monthTx[index];
+                                      final displayOnly =
+                                          tx['_displayOnly'] == true;
+                                      final title =
+                                          tx['name']?.toString() ?? '';
+                                      final subtitle =
+                                          tx['title']?.toString() ?? '';
+                                      final amount = _txAmount(tx);
+                                      final balance = _txBalance(tx);
+                                      final time = tx['time']?.toString() ?? '';
+                                      if (displayOnly) {
+                                        return TransactionsDataDisplay(
+                                          type: 'account',
+                                          time: time,
+                                          title: title,
+                                          subtitle: subtitle,
+                                          amount: amount,
+                                          balance: balance,
+                                        );
+                                      }
+                                      return Dismissible(
+                                        key: ValueKey(
+                                          '${tx['name']}|${tx['date']}|${tx['time']}|${tx['amount']}|${tx['title']}',
+                                        ),
+                                        direction: DismissDirection.horizontal,
+                                        confirmDismiss: (dir) async {
+                                          if (dir ==
+                                              DismissDirection.startToEnd) {
+                                            await _showEditTxDialog(
+                                              context,
+                                              state,
+                                              tx,
+                                            );
+                                            return false;
+                                          }
+                                          return _confirmDeleteDeposit(
+                                            state: state,
+                                            tx: tx,
+                                          );
+                                        },
+                                        background: Container(
+                                          alignment: Alignment.centerLeft,
+                                          padding: const EdgeInsets.only(
+                                            left: 20,
+                                          ),
+                                          color: primaryColor,
+                                          child: const Icon(
+                                            Icons.edit,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        secondaryBackground: Container(
+                                          alignment: Alignment.centerRight,
+                                          padding: const EdgeInsets.only(
+                                            right: 20,
+                                          ),
+                                          color: errorRed,
+                                          child: const Icon(
+                                            Icons.delete,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        child: TransactionsDataDisplay(
+                                          type: 'account',
+                                          time: time,
+                                          title: title,
+                                          subtitle: subtitle,
+                                          amount: amount,
+                                          balance: balance,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                              ],
+                            );
+                          }).toList(),
+                        ),
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

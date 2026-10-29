@@ -18,7 +18,7 @@ class _CustomSwitchState extends State<CustomSwitch> {
     return Switch(
       inactiveThumbColor: white,
       activeTrackColor: lightGrey,
-      activeColor: primaryColor,
+      activeThumbColor: primaryColor,
       trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
         (Set<WidgetState> states) {
           return white; // Outline color when inactive

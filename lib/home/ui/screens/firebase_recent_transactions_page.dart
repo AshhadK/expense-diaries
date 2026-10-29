@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -291,7 +290,7 @@ class _FirebaseRecentTransactionsPageState
         }
         return;
       }
-}
+    }
   }
 
   Future<void> _updateTransaction(
@@ -302,8 +301,9 @@ class _FirebaseRecentTransactionsPageState
     final docId = item['_docId']?.toString();
     if (collection.isEmpty ||
         docId == null ||
-        !docId.startsWith('local-$collection-'))
+        !docId.startsWith('local-$collection-')) {
       return;
+    }
 
     final indexStr = docId.substring('local-$collection-'.length);
     final index = int.tryParse(indexStr);
@@ -570,7 +570,7 @@ class _FirebaseRecentTransactionsPageState
                   children: [
                     Container(
                       width: double.infinity,
-                      color: Colors.orange.withOpacity(0.08),
+                      color: Colors.orange.withValues(alpha: 0.08),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
@@ -600,8 +600,7 @@ class _FirebaseRecentTransactionsPageState
                       )
                     else
                       ...zeroAmountTransactions
-                          .map((item) => _buildTransactionTile(item))
-                          .toList(),
+                          .map((item) => _buildTransactionTile(item)),
                   ],
                 );
               },

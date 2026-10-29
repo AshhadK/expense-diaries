@@ -227,30 +227,6 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                               return;
                             }
 
-                            final personAgg = state.aggregatedThirdPartyPeople
-                                .firstWhere(
-                              (p) => (p['name']?.toString() ?? '') == person,
-                              orElse: () => {},
-                            );
-                            final int balance =
-                                (personAgg['balance'] is num)
-                                    ? (personAgg['balance'] as num).toInt()
-                                    : int.tryParse(
-                                          personAgg['balance']?.toString() ??
-                                              '',
-                                        ) ??
-                                        0;
-                            if (balance < controllerValue) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: errorRed,
-                                  content: Text('Insufficient balance for $person'),
-                                ),
-                              );
-                              return;
-                            }
-
                             final String expenseTitle = titleController
                                     .text
                                     .trim()
@@ -334,8 +310,7 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                             return;
                           }
 
-                          // Check if the account is found and balance is sufficient
-
+                          // Allow the account to go negative and persist that balance.
                           final int currentBalance =
                               (selectedAccount["amount"] is num)
                                   ? (selectedAccount["amount"] as num).toInt()
@@ -344,20 +319,6 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                                             '',
                                       ) ??
                                       0;
-
-                          if (currentBalance < controllerValue) {
-                            Navigator.pop(context);
-                            // Show snackbar if balance is insufficient
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: Colors.red,
-                                content: Text(
-                                  "Insufficient balance in ${selectedAccount["name"]}",
-                                ),
-                              ),
-                            );
-                            return; // Exit the function early if balance is insufficient
-                          }
 
                           String time = DateFormat(
                             'hh:mm a',

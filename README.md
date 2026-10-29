@@ -1,51 +1,138 @@
-# flutter_expense_app
+# 💰 Expense Diaries
 
-A new Flutter project.
+A personal finance & expense-tracking app built with **Flutter**. Track income, expenses, wallets, bank accounts, investments, savings, and third-party funds — all on-device, with optional Firebase cloud backup, OCR receipt scanning, analytics, PDF/Excel exports, and automatic Zakat calculation.
 
-## Updates (2026-04-15)
+> 🔒 All transaction data is stored locally (SharedPreferences JSON) per user. Firebase is used only for encrypted backup/restore and sync. The app works fully offline.
 
-### Cash Flow Calculation Fixed
-- ✅ Home page cash flow now uses **EXACT same calculation as Detailed Accounts Page**
-- ✅ Earned amount matches perfectly with Detailed Accounts monthly total
-- ✅ Excludes: Al Meezan, Pak Qatar, investments, deleted entries, recovered entries, internal transfers
-- ✅ Excludes third-party funds from earned calculation
-- ✅ Monthly earned = all actual external deposits this month (no title filtering)
-- ✅ Monthly spent = only actual expenses from this month
-- ✅ Removed salary-only filtering that was causing wrong totals
-- ✅ Earned bar = % of monthly salary received
-- ✅ Spent bar = % of earned money actually spent
+## ✨ Features
 
-## Updates (2026-04-05)
+### Transactions & Accounts
+- **Income / Expense tracking** with category, tags, and per-account attribution
+- **Wallets & bank accounts** — add, edit, reorder, and manage multiple balances
+- **Internal transfers** between accounts (excluded from income/expense totals)
+- **Payables & receivables** — give/take tracking with balance-aware deletion
+- **Detailed Accounts view** — month-wise deposits, expenses, and combined investment deposits
+- **Search & statements** across the full transaction history
 
-### Investments
-- Multiple investment institutions supported (e.g., Al Meezan + Pak Qatar) with tabs on the Investments screen.
-- Investment transfers/withdrawals no longer hardcode a single institution; investment entries are tagged for reliable classification.
-- Savings now include all investment institutions (not just the first one).
-
-### Detailed Accounts
-- Deposits view shows all external deposits (not salary-only) and excludes internal transfers.
-- Investment-related deposits are shown as monthly combined totals (details remain in the Investments screen).
-- Entries with title "Recovered" are excluded from Detailed Accounts.
-- Deposit entries can be deleted from Detailed Accounts (swipe to delete). If needed, deletion can deduct cumulatively across multiple accounts.
+### Investments & Savings
+- **Multiple investment institutions** (e.g., Al Meezan, Pak Qatar) with per-institution tabs
+- Investment transfers/withdrawals tagged for reliable classification
+- **Savings screen** aggregating all investment institutions
+- Principal excludes profit/loss rows; auto-balance mode diffs against Total Balance
 
 ### Third-Party Funds
-- Third-party funds added (money held for other people) with per-person balance tracking and a monthly summary screen.
-- Available under Accounts: per-person list + details; Add New supports adding third-party funds.
-- Add Expense supports spending from third-party funds (optional toggle); these expenses do not impact personal expense totals.
-- Included in Backup/Restore (Firestore collections) and stored locally per user.
+- Money held for other people, tracked **per person** with its own balance
+- Monthly summary screen per person
+- Expenses can optionally be paid from third-party funds without affecting personal totals
 
-### Auth/Startup Stability
-- Fixed startup crash/navigation loop between Login and Home on fresh installs.
+### Zakat
+- Automatic **Zakat calculator** — nisab and haawl dates computed from your own data, no manual entry needed
 
-## Getting Started
+### Cards & OCR
+- **Card scan** screen — capture a bank/receipt card and extract text with on-device ML Kit OCR
 
-This project is a starting point for a Flutter application.
+### Analytics & Reports
+- **Analytics dashboard** with charts for spending, income, and trends
+- **Budget** tracking
+- Export any account statement to **PDF** or **Excel**
 
-A few resources to get you started if this is your first Flutter project:
+### Security & Backup
+- **Biometric / PIN app lock** (local_auth) with a secure startup flow
+- **Cloud backup & restore** of all collections to Firestore + Storage
+- Automatic background sync when online
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### Reminders
+- Local **notifications** for recurring entries and budget nudges
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🧱 Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Flutter (Dart SDK ^3.9) |
+| State management | flutter_bloc / BLoC pattern |
+| Local storage | SharedPreferences (JSON, serialized with json_serializable) |
+| Cloud | Firebase Core, Cloud Firestore, Firebase Storage |
+| Fonts | Google Fonts + bundled Poppins |
+| Charts & grids | Syncfusion (datagrid + xlsio for Excel export) |
+| PDF | pdf + printing |
+| OCR | google_mlkit_text_recognition |
+| Camera / images | camera, image_picker |
+| Security | local_auth, crypto |
+| Connectivity | connectivity_plus |
+| Notifications | flutter_local_notifications |
+| Maps | google_maps_flutter |
+
+## 📁 Project Structure
+
+```
+lib/
+├── main.dart                  # App entry point
+├── splash_screen.dart         # Startup + auth/lock gate
+├── firebase_options.dart      # Firebase config (generated by flutterfire)
+├── analytics/                 # BLoC + calculator + repository + chart UI
+├── auth/                      # Auth helpers
+├── cards/                     # Card scan / OCR page
+├── constants/                 # App-wide constants
+├── custom_widgets/            # Reusable UI (dialogs, pickers, exporters…)
+├── home/
+│   ├── bloc/                  # Home BLoC (events / states / logic)
+│   └── ui/screens/            # All main screens (home, accounts,
+│                              # expenses, investments, zakat, backup…)
+├── notifications/             # Local notification service
+├── sync/                      # Firebase auto-sync service
+├── user_authentication/       # Login/signup BLoC + UI
+└── zakat/                     # Zakat calculation logic
+```
+
+Data model: every user's rows live in a serialized JSON store in SharedPreferences; Firestore collections mirror the same data for backup/restore.
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Flutter SDK (Dart `^3.9.0`)
+- A Firebase project (only needed for backup/sync — the app runs without it)
+
+### Install & Run
+
+```bash
+git clone <repo-url>
+cd expense_diaries
+flutter pub get
+flutter run
+```
+
+### Firebase Setup (optional, for backup/sync)
+
+```bash
+flutterfire configure   # regenerates lib/firebase_options.dart
+```
+
+Enable **Firestore** and **Storage** in the Firebase console. Replace `lib/firebase_options.dart` with your project's generated file before running with your own cloud.
+
+### Build
+
+```bash
+flutter build apk --release        # Android
+flutter build ios --release        # iOS (macOS required)
+flutter build windows              # Windows
+```
+
+## 🧪 Tests
+
+```bash
+flutter test
+```
+
+## 📝 Changelog Highlights
+
+- **2026-04-15** — Home cash-flow now uses the exact same calculation as Detailed Accounts; earned = all external deposits of the month, spent = real expenses only; internal transfers, investments, recovered and third-party funds correctly excluded.
+- **2026-04-05** — Multi-institution investments with tabs; third-party funds with per-person balances and monthly summary; deposits view fixes; startup crash on fresh installs resolved.
+
+## ⚠️ Notes
+
+- This is a personal finance project; it is not financial advice tooling.
+- `flutter_*` log files and `build/` are ignored — do not commit local data.
+
+## 📄 License
+
+Personal project — all rights reserved.

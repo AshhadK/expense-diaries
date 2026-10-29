@@ -30,7 +30,6 @@ class _ProfilePageState extends State<ProfilePage> {
   final ImagePicker _picker = ImagePicker();
   Timer? _timer;
 
-  String? _currentToken;
   Map<String, dynamic>? _currentUser;
 
   @override
@@ -41,23 +40,31 @@ class _ProfilePageState extends State<ProfilePage> {
     _loadCurrentUser();
   }
 
+  @override
+  void dispose() {
+    _timer?.cancel();
+    homeBloc.close();
+    super.dispose();
+  }
+
   bool _isStrongPassword(String password) {
-    return RegExp(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$")
-        .hasMatch(password);
+    return RegExp(
+      r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$",
+    ).hasMatch(password);
   }
 
   Future<void> _loadCurrentUser() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('token') ?? '';
-    final List<Map<String, dynamic>> userList =
-        await retrieveList("key-user-credentials");
+    final List<Map<String, dynamic>> userList = await retrieveList(
+      "key-user-credentials",
+    );
     final user = userList.firstWhere(
       (u) => (u['token']?.toString() ?? '') == token,
       orElse: () => {},
     );
     if (!mounted) return;
     setState(() {
-      _currentToken = token.isEmpty ? null : token;
       _currentUser = user.isEmpty ? null : user;
     });
   }
@@ -66,22 +73,27 @@ class _ProfilePageState extends State<ProfilePage> {
     required String currentPassword,
     required String newPassword,
   }) async {
+    final messenger = ScaffoldMessenger.of(context);
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('token') ?? '';
     if (token.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(backgroundColor: errorRed, content: const Text('Not logged in')),
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: errorRed,
+          content: const Text('Not logged in'),
+        ),
       );
       return;
     }
 
-    final List<Map<String, dynamic>> userList =
-        await retrieveList("key-user-credentials");
+    final List<Map<String, dynamic>> userList = await retrieveList(
+      "key-user-credentials",
+    );
     final index = userList.indexWhere(
       (u) => (u['token']?.toString() ?? '') == token,
     );
     if (index == -1) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: errorRed,
           content: const Text('User not found'),
@@ -92,7 +104,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final existingPassword = userList[index]['password']?.toString() ?? '';
     if (existingPassword != currentPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: errorRed,
           content: const Text('Current password is incorrect'),
@@ -101,7 +113,7 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
     if (!_isStrongPassword(newPassword)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           backgroundColor: errorRed,
           content: const Text('Password is not strong enough'),
@@ -121,15 +133,14 @@ class _ProfilePageState extends State<ProfilePage> {
           .where('token', isEqualTo: token)
           .get();
       for (final doc in snap.docs) {
-        await doc.reference.set(
-          {'password': newPassword},
-          SetOptions(merge: true),
-        );
+        await doc.reference.set({
+          'password': newPassword,
+        }, SetOptions(merge: true));
       }
     } catch (_) {}
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         backgroundColor: successGreen,
         content: const Text('Password updated'),
@@ -161,9 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
               TextField(
                 controller: newController,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New Password',
-                ),
+                decoration: const InputDecoration(labelText: 'New Password'),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -224,8 +233,9 @@ class _ProfilePageState extends State<ProfilePage> {
   // Function to load the image from shared preferences
   Future<void> _loadImage() async {
     final prefs = await SharedPreferences.getInstance();
-    String? savedImageUrl =
-        prefs.getString("image-url"); // Use a dedicated key for image URL
+    String? savedImageUrl = prefs.getString(
+      "image-url",
+    ); // Use a dedicated key for image URL
     if (savedImageUrl != null && savedImageUrl.isNotEmpty) {
       setState(() {
         imageUrl = savedImageUrl;
@@ -243,7 +253,7 @@ class _ProfilePageState extends State<ProfilePage> {
         return decodedList.cast<Map<String, dynamic>>();
       }
     } catch (e) {
-      print(e);
+      debugPrint('Failed to decode list for $key: $e');
     }
     return [];
   }
@@ -256,8 +266,9 @@ class _ProfilePageState extends State<ProfilePage> {
       final fileName = '${DateTime.now().millisecondsSinceEpoch}.png';
 
       // Get the list of users
-      final List<Map<String, dynamic>> userList =
-          await retrieveList("key-user-credentials");
+      final List<Map<String, dynamic>> userList = await retrieveList(
+        "key-user-credentials",
+      );
 
       // Retrieve the user based on the email or token (assuming `uid` is the token)
       var user = userList.firstWhere(
@@ -275,8 +286,9 @@ class _ProfilePageState extends State<ProfilePage> {
         }
 
         // Save the image in the user's directory
-        final savedImage =
-            await _image!.copy('${userDirectory.path}/$fileName');
+        final savedImage = await _image!.copy(
+          '${userDirectory.path}/$fileName',
+        );
 
         // Save the local image path (associated with the user)
         setState(() {
@@ -291,10 +303,10 @@ class _ProfilePageState extends State<ProfilePage> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString("image-url", imageUrl); // Save image URL
       } else {
-        print('User not found!');
+        debugPrint('User not found while saving local image.');
       }
     } catch (e) {
-      print('Error occurred while saving image locally: $e');
+      debugPrint('Error occurred while saving image locally: $e');
     }
   }
 
@@ -356,8 +368,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   Navigator.pop(context);
                   try {
                     // Pick an image from the camera
-                    final pickedFile =
-                        await _picker.pickImage(source: ImageSource.camera);
+                    final pickedFile = await _picker.pickImage(
+                      source: ImageSource.camera,
+                    );
                     if (pickedFile != null) {
                       setState(() {
                         _image = File(pickedFile.path);
@@ -369,7 +382,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     // Handle any camera-specific issues
                     debugPrint('Error picking image from camera: $e');
                     _showErrorDialog(
-                        'Failed to access the camera. Please try again.');
+                      'Failed to access the camera. Please try again.',
+                    );
                   }
                 },
               ),
@@ -380,8 +394,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   Navigator.pop(context);
                   try {
                     // Pick an image from the gallery
-                    final pickedFile =
-                        await _picker.pickImage(source: ImageSource.gallery);
+                    final pickedFile = await _picker.pickImage(
+                      source: ImageSource.gallery,
+                    );
                     if (pickedFile != null) {
                       setState(() {
                         _image = File(pickedFile.path);
@@ -393,7 +408,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     // Handle any gallery-specific issues
                     debugPrint('Error picking image from gallery: $e');
                     _showErrorDialog(
-                        'Failed to access the gallery. Please try again.');
+                      'Failed to access the gallery. Please try again.',
+                    );
                   }
                 },
               ),
@@ -434,8 +450,10 @@ class _ProfilePageState extends State<ProfilePage> {
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () {
-              Navigator.pushReplacement(context,
-                  MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const HomePage()),
+              );
             },
           ),
         ),
@@ -487,7 +505,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       return Column(
                         children: [
                           FieldAnswer(
-                              field: "Name", fieldValue: state.fullName),
+                            field: "Name",
+                            fieldValue: state.fullName,
+                          ),
                           FieldAnswer(
                             field: "Email",
                             fieldValue: state.email.isEmpty
@@ -534,7 +554,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Container(
                       width: screenSize.width,
                       margin: const EdgeInsets.only(
-                          bottom: 15, top: 10, left: 10, right: 10),
+                        bottom: 15,
+                        top: 10,
+                        left: 10,
+                        right: 10,
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: primaryColor,
@@ -544,7 +568,9 @@ class _ProfilePageState extends State<ProfilePage> {
                         child: Text(
                           "Logout",
                           style: TextStyle(
-                              color: white, fontWeight: FontWeight.bold),
+                            color: white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -576,18 +602,20 @@ class FieldAnswer extends StatelessWidget {
         ),
         Container(
           width: double.infinity,
-          margin:
-              const EdgeInsets.only(bottom: 15, top: 10, left: 10, right: 10),
+          margin: const EdgeInsets.only(
+            bottom: 15,
+            top: 10,
+            left: 10,
+            right: 10,
+          ),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-              color: white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: primaryColor, width: 2)),
+            color: white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: primaryColor, width: 2),
+          ),
           child: Center(
-            child: Text(
-              fieldValue,
-              style: TextStyle(color: primaryColor),
-            ),
+            child: Text(fieldValue, style: TextStyle(color: primaryColor)),
           ),
         ),
       ],

@@ -38,6 +38,7 @@ class _SavingsPageState extends State<SavingsPage> {
     amountField.dispose();
     titleField.dispose();
     selectedKey.dispose();
+    homeBloc.close();
     super.dispose();
   }
 
@@ -48,9 +49,21 @@ class _SavingsPageState extends State<SavingsPage> {
     return BlocBuilder<HomeBloc, HomeState>(
       bloc: homeBloc,
       builder: (context, state) {
+        final filteredSavings = state.savingsList.where((item) {
+          final amountRaw = item['amount'];
+          final int amount = amountRaw is int
+              ? amountRaw
+              : amountRaw is num
+              ? amountRaw.toInt()
+              : int.tryParse(amountRaw?.toString() ?? '') ?? 0;
+          final holdingType = item['holdingType']?.toString() ?? '';
+          if (holdingType.isNotEmpty) return true;
+          return amount != 0;
+        }).toList();
+
         return CustomPage(
           title: 'saving',
-          list: state.savingsList,
+          list: filteredSavings,
           value: state.savingsBalance,
           onTap: () {
             showAddAccountDialog(

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 import '../../../constants/constants.dart';
 import '../../../custom_widgets/box_shadow_widget.dart';
 import '../../../custom_widgets/custom_add_button.dart';
 import '../../../custom_widgets/bottom_sheet.dart';
+import '../../../custom_widgets/home_icons.dart' show showAlertDialog;
 import '../../bloc/home_bloc.dart';
+import 'detailed_accounts_page.dart';
 import 'home_page.dart';
 import 'third_party_funds_page.dart';
-import 'third_party_monthly_page.dart';
 
 class AccountsPage extends StatefulWidget {
   const AccountsPage({super.key});
@@ -19,16 +19,7 @@ class AccountsPage extends StatefulWidget {
 }
 
 class AccountsPageState extends State<AccountsPage> {
-  String? selectedCategory;
   final HomeBloc homeBloc = HomeBloc();
-  late TextEditingController amountController;
-  late TextEditingController titleController;
-  late TextEditingController nameController;
-  late FocusNode amountField;
-  late FocusNode titleField;
-  late FocusNode nameField;
-  late ValueNotifier<List<Map<String, dynamic>>> selectedKey;
-  String selectedType = 'account'; // 'account', 'payable', or 'receivable'
 
   String _initials(String name) {
     final trimmed = name.trim();
@@ -50,233 +41,12 @@ class AccountsPageState extends State<AccountsPage> {
   void initState() {
     super.initState();
     homeBloc.add(OnPageLoadEvents());
-
-    amountController = TextEditingController();
-    titleController = TextEditingController();
-    nameController = TextEditingController();
-    amountField = FocusNode();
-    titleField = FocusNode();
-    nameField = FocusNode();
-    selectedKey = ValueNotifier<List<Map<String, dynamic>>>([]);
   }
 
   @override
   void dispose() {
-    amountController.dispose();
-    titleController.dispose();
-    nameController.dispose();
-    amountField.dispose();
-    titleField.dispose();
-    nameField.dispose();
-    selectedKey.dispose();
+    homeBloc.close();
     super.dispose();
-  }
-
-  void _showAddDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              title: const Text('Add New'),
-              contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              content: Container(
-                width: double.maxFinite,
-                constraints: const BoxConstraints(
-                  maxHeight: 350,
-                ), // Limit height
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Type selector - using a more compact layout
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment<String>(
-                            value: 'account',
-                            label: Text('Account'),
-                          ),
-                          ButtonSegment<String>(
-                            value: 'payable',
-                            label: Text('Payable'),
-                          ),
-                          ButtonSegment<String>(
-                            value: 'receivable',
-                            label: Text('Receivable'),
-                          ),
-                        ],
-                        selected: {selectedType},
-                        onSelectionChanged: (Set<String> selection) {
-                          setState(() {
-                            selectedType = selection.first;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Form fields based on type
-                      if (selectedType == 'account') ...[
-                        DropdownButtonFormField<String>(
-                          decoration: const InputDecoration(
-                            labelText: 'Account',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
-                          ),
-                          value: selectedCategory,
-                          isExpanded: true,
-                          items: homeBloc.state.allAccounts.map((account) {
-                            return DropdownMenuItem<String>(
-                              value: account['name'],
-                              child: Text(account['name']),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            setState(() {
-                              selectedCategory = value;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: titleController,
-                          focusNode: titleField,
-                          decoration: const InputDecoration(
-                            labelText: 'Title',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        TextField(
-                          controller: nameController,
-                          focusNode: nameField,
-                          decoration: const InputDecoration(
-                            labelText: 'Person Name',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: amountController,
-                        focusNode: amountField,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Amount',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    _addItem();
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Add'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _addItem() {
-    DateTime currentDateTime = DateTime.now();
-    String date = DateFormat('dd-MMMM-yyyy').format(currentDateTime);
-    String time = DateFormat('hh:mm a').format(currentDateTime);
-
-    if (selectedType == 'account') {
-      if (selectedCategory != null &&
-          titleController.text.isNotEmpty &&
-          amountController.text.isNotEmpty) {
-        var selectedAccount = homeBloc.state.allAccounts.firstWhere(
-          (account) => account['name'] == selectedCategory,
-          orElse: () => {
-            'name': 'Cash',
-            'logo': 'assets/images/banks/cash.png',
-          },
-        );
-
-        homeBloc.add(
-          AddAccountEvent(
-            account: {
-              "name": selectedCategory,
-              "logo": selectedAccount['logo'],
-              "title": titleController.text,
-              "amount": int.parse(amountController.text),
-              "date": date,
-              "time": time,
-            },
-          ),
-        );
-
-        titleController.clear();
-        amountController.clear();
-      }
-    } else if (selectedType == 'payable') {
-      if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
-        homeBloc.add(
-          AddPayableEvent(
-            payable: {
-              "name": nameController.text,
-              "amount": -int.parse(
-                amountController.text,
-              ), // Negative for payables
-              "date": date,
-              "time": time,
-            },
-          ),
-        );
-
-        nameController.clear();
-        amountController.clear();
-      }
-    } else if (selectedType == 'receivable') {
-      if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
-        homeBloc.add(
-          AddReceivableEvent(
-            receivable: {
-              "name": nameController.text,
-              "amount": int.parse(
-                amountController.text,
-              ), // Positive for receivables
-              "date": date,
-              "time": time,
-            },
-          ),
-        );
-
-        nameController.clear();
-        amountController.clear();
-      }
-    }
   }
 
   void _showAddBottomSheet(BuildContext context) {
@@ -289,18 +59,23 @@ class AccountsPageState extends State<AccountsPage> {
           onAddAccount: (account) {
             homeBloc.add(AddAccountEvent(account: account));
           },
-          onAddPayable: (payable) {
-            homeBloc.add(AddPayableEvent(payable: payable));
+          onAddPayable: (payable, account) {
+            homeBloc.add(AddPayableEvent(payable: payable, account: account));
+            homeBloc.add(OnPageLoadEvents());
           },
-          onAddReceivable: (receivable) {
-            homeBloc.add(AddReceivableEvent(receivable: receivable));
+          onAddReceivable: (receivable, account) {
+            homeBloc.add(
+              AddReceivableEvent(receivable: receivable, account: account),
+            );
+            homeBloc.add(OnPageLoadEvents());
           },
-          onAddThirdPartyFund: (person, amount, title) {
+          onAddThirdPartyFund: (person, amount, title, accountName) {
             homeBloc.add(
               AddThirdPartyFundEvent(
                 person: person,
                 amount: amount,
                 title: title,
+                accountName: accountName,
               ),
             );
           },
@@ -309,39 +84,17 @@ class AccountsPageState extends State<AccountsPage> {
     );
   }
 
-  // Method for showing delete confirmation dialog in English
-  void _showDeleteConfirmationDialog(
-    BuildContext context,
-    Map<String, dynamic> item,
-    bool isPayable,
-  ) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Confirm Delete'),
-          content: Text('Are you sure you want to delete ${item['name']}?'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (isPayable) {
-                  homeBloc.add(RemovePayableEvent(payable: item));
-                } else {
-                  homeBloc.add(RemoveReceivableEvent(receivable: item));
-                }
-                Navigator.of(context).pop();
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+  /// Payables and receivables only move cash between the account balance and
+  /// the outstanding ledger, so settling one writes both lists in one event.
+  void _showSettleDialog({
+    required Map<String, dynamic> entry,
+    required bool payable,
+  }) {
+    showAlertDialog(
+      context,
+      homeBloc,
+      payable ? 'settle_payable' : 'collect_receivable',
+      ledgerEntry: entry,
     );
   }
 
@@ -385,6 +138,18 @@ class AccountsPageState extends State<AccountsPage> {
                     BlocBuilder<HomeBloc, HomeState>(
                       bloc: homeBloc,
                       builder: (context, state) {
+                        final entrustedTotal = state.aggregatedThirdPartyPeople
+                            .fold<int>(
+                              0,
+                              (sum, p) =>
+                                  sum +
+                                  ((p['balance'] is num)
+                                      ? (p['balance'] as num).toInt()
+                                      : int.tryParse(
+                                              p['balance']?.toString() ?? '',
+                                            ) ??
+                                            0),
+                            );
                         return Flexible(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,6 +224,19 @@ class AccountsPageState extends State<AccountsPage> {
                                                       fontSize: 14,
                                                     ),
                                                   ),
+                                                  onTap: () {
+                                                    Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            DetailedAccountsPage(
+                                                              accountName:
+                                                                  type["name"]
+                                                                      ?.toString(),
+                                                            ),
+                                                      ),
+                                                    );
+                                                  },
                                                 ),
                                               ),
                                             ),
@@ -489,9 +267,7 @@ class AccountsPageState extends State<AccountsPage> {
                                         state.accountsReceivable[index];
 
                                     return Dismissible(
-                                      key: Key(
-                                        'receivable-${receivable["name"]}-${receivable["amount"]}',
-                                      ),
+                                      key: ValueKey('receivable-$index'),
                                       background: Container(
                                         color: Colors.red,
                                         alignment: Alignment.centerRight,
@@ -543,6 +319,7 @@ class AccountsPageState extends State<AccountsPage> {
                                             receivable: receivable,
                                           ),
                                         );
+                                        homeBloc.add(OnPageLoadEvents());
                                       },
                                       child: Column(
                                         children: [
@@ -569,32 +346,26 @@ class AccountsPageState extends State<AccountsPage> {
                                                     shape: BoxShape.circle,
                                                   ),
                                                   child: Center(
-                                                    child: Text(
-                                                      "+",
-                                                      style: TextStyle(
-                                                        color: successGreen,
-                                                        fontSize: 24,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                      ),
+                                                    child: Icon(
+                                                      Icons.north_east,
+                                                      size: 22,
+                                                      color: successGreen,
                                                     ),
                                                   ),
                                                 ),
-                                                trailing: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      "Rs. ${receivable["amount"]}",
-                                                      style: TextStyle(
-                                                        fontFamily: 'Poppins',
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: successGreen,
-                                                        fontSize: 14,
-                                                      ),
-                                                    ),
-                                                  ],
+                                                trailing: Text(
+                                                  "Rs. ${receivable["amount"]}",
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontWeight:
+                                                        FontWeight.w600,
+                                                    color: successGreen,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                                onTap: () => _showSettleDialog(
+                                                  entry: receivable,
+                                                  payable: false,
                                                 ),
                                               ),
                                             ),
@@ -621,7 +392,7 @@ class AccountsPageState extends State<AccountsPage> {
                                   child: ListTile(
                                     title: const Text("Total Receivable"),
                                     trailing: Text(
-                                      "Rs. ${state.accountsReceivable.fold(0, (sum, item) => sum + (item["amount"] as int))}",
+                                      "Rs. ${state.accountsReceivable.fold(0, (sum, item) => sum + ((item["amount"] as num?)?.toInt() ?? 0))}",
                                       style: TextStyle(
                                         fontFamily: 'Poppins',
                                         fontWeight: FontWeight.w600,
@@ -655,9 +426,7 @@ class AccountsPageState extends State<AccountsPage> {
                                         state.accountsPayable[index];
 
                                     return Dismissible(
-                                      key: Key(
-                                        'payable-${payable["name"]}-${payable["amount"]}',
-                                      ),
+                                      key: ValueKey('payable-$index'),
                                       background: Container(
                                         color: Colors.red,
                                         alignment: Alignment.centerRight,
@@ -707,6 +476,7 @@ class AccountsPageState extends State<AccountsPage> {
                                         homeBloc.add(
                                           RemovePayableEvent(payable: payable),
                                         );
+                                        homeBloc.add(OnPageLoadEvents());
                                       },
                                       child: Column(
                                         children: [
@@ -733,44 +503,38 @@ class AccountsPageState extends State<AccountsPage> {
                                                     shape: BoxShape.circle,
                                                   ),
                                                   child: Center(
-                                                    child: Text(
-                                                      "-",
-                                                      style: TextStyle(
-                                                        color: errorRed,
-                                                        fontSize: 24,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                      ),
+                                                    child: Icon(
+                                                      Icons.south_east,
+                                                      size: 22,
+                                                      color: errorRed,
                                                     ),
                                                   ),
                                                 ),
-                                                trailing: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      "Rs. ${payable["amount"].abs()}",
-                                                      style: TextStyle(
-                                                        fontFamily: 'Poppins',
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: errorRed,
-                                                        fontSize: 14,
-                                                      ),
-                                                    ),
-                                                    // IconButton(
-                                                    //   icon: const Icon(
-                                                    //       Icons.delete,
-                                                    //       color:
-                                                    //           Colors.red),
-                                                    //   onPressed: () {
-                                                    //     _showDeleteConfirmationDialog(
-                                                    //         context,
-                                                    //         payable,
-                                                    //         true);
-                                                    //   },
-                                                    // ),
-                                                  ],
+                                                trailing: Text(
+                                                  "Rs. ${payable["amount"].abs()}",
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontWeight:
+                                                        FontWeight.w600,
+                                                    color: errorRed,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                                // IconButton(
+                                                //   icon: const Icon(
+                                                //       Icons.delete,
+                                                //       color:
+                                                //           Colors.red),
+                                                //   onPressed: () {
+                                                //     _showDeleteConfirmationDialog(
+                                                //         context,
+                                                //         payable,
+                                                //         true);
+                                                //   },
+                                                // ),
+                                                onTap: () => _showSettleDialog(
+                                                  entry: payable,
+                                                  payable: true,
                                                 ),
                                               ),
                                             ),
@@ -797,7 +561,7 @@ class AccountsPageState extends State<AccountsPage> {
                                   child: ListTile(
                                     title: const Text("Total Payable"),
                                     trailing: Text(
-                                      "Rs. ${state.accountsPayable.fold(0, (sum, item) => sum + (item["amount"] as int)).abs()}",
+                                      "Rs. ${state.accountsPayable.fold(0, (sum, item) => sum + ((item["amount"] as num?)?.toInt() ?? 0)).abs()}",
                                       style: TextStyle(
                                         fontFamily: 'Poppins',
                                         fontWeight: FontWeight.w600,
@@ -822,7 +586,7 @@ class AccountsPageState extends State<AccountsPage> {
                                 ),
                                 child: ListTile(
                                   title: const Text(
-                                    "Account Balance",
+                                    "My Balance",
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -998,7 +762,7 @@ class AccountsPageState extends State<AccountsPage> {
                                       ),
                                     ),
                                     trailing: Text(
-                                      "Rs. ${state.aggregatedThirdPartyPeople.fold(0, (sum, p) => sum + ((p['balance'] is num) ? (p['balance'] as num).toInt() : int.tryParse(p['balance']?.toString() ?? '') ?? 0))}",
+                                      "Rs. $entrustedTotal",
                                       style: TextStyle(
                                         fontFamily: 'Poppins',
                                         fontWeight: FontWeight.w600,
@@ -1026,13 +790,13 @@ class AccountsPageState extends State<AccountsPage> {
                                 ),
                                 child: ListTile(
                                   title: const Text(
-                                    "Total",
+                                    "Total in Bank",
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   trailing: Text(
-                                    "Rs. ${state.balanceValue + state.aggregatedThirdPartyPeople.fold(0, (sum, p) => sum + ((p['balance'] is num) ? (p['balance'] as num).toInt() : int.tryParse(p['balance']?.toString() ?? '') ?? 0))}",
+                                    "Rs. ${state.balanceValue + entrustedTotal}",
                                     style: TextStyle(
                                       fontFamily: 'Poppins',
                                       fontWeight: FontWeight.w600,

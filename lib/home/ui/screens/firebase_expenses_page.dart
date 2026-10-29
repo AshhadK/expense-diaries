@@ -5,17 +5,15 @@ import 'package:intl/intl.dart';
 class FirebaseExpensesPage extends StatefulWidget {
   final String collectionName;
   const FirebaseExpensesPage({
-    Key? key,
+    super.key,
     this.collectionName = 'imported_expenses_20250718_015257_1752785577569',
-  }) : super(key: key);
+  });
 
   @override
   State<FirebaseExpensesPage> createState() => _FirebaseExpensesPageState();
 }
 
 class _FirebaseExpensesPageState extends State<FirebaseExpensesPage> {
-  final Map<String, Set<String>> _expandedCategories = {};
-
   Future<void> _deleteExpense(String docId) async {
     await FirebaseFirestore.instance
         .collection(widget.collectionName)
@@ -125,8 +123,9 @@ class _FirebaseExpensesPageState extends State<FirebaseExpensesPage> {
                         icon: const Icon(Icons.delete, color: Colors.red),
                         tooltip: 'Delete zero-balance expense',
                         onPressed: () async {
+                          final navigator = Navigator.of(context);
                           await _deleteExpense(data['_docId']);
-                          Navigator.of(context).pop();
+                          navigator.pop();
                         },
                       ),
                     ),
@@ -430,7 +429,7 @@ class _FirebaseExpensesPageState extends State<FirebaseExpensesPage> {
                         ),
                       ),
                     );
-                  }).toList(),
+                  }),
                 ],
               );
             }).toList(),

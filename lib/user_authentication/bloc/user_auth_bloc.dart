@@ -113,22 +113,24 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
         orElse: () => {},
       );
 
+      // Run the OS credential prompt before showing any overlay, so the
+      // loader never sits behind the biometric sheet.
+      if (state.isAlternateLogin) {
+        bool isAuth = await authDeviceCredentials();
+        await prefs.setBool('savedAndAuth', isAuth);
+      } else {
+        await prefs.setBool('savedAndAuth', false);
+      }
+
       emit(
         state.copyWith(status: 'loading', message: 'Verifying Credentials...'),
       );
-      prefs.setString('token', user['token']);
-      prefs.setString('current_email', user['email']?.toString() ?? '');
-      prefs.setString('current_fullName', user['fullName']?.toString() ?? '');
-      if (state.isAlternateLogin) {
-        bool isAuth = await authDeviceCredentials();
-        prefs.setBool('savedAndAuth', isAuth);
-      } else {
-        prefs.setBool('savedAndAuth', false);
-      }
-
-      await Future.delayed(
-        const Duration(milliseconds: 1500),
-      ); // Update state to success status
+      await prefs.setString('token', user['token']);
+      await prefs.setString('current_email', user['email']?.toString() ?? '');
+      await prefs.setString(
+        'current_fullName',
+        user['fullName']?.toString() ?? '',
+      );
 
       emit(state.copyWith(status: 'success', token: user['token']));
     } catch (e) {
@@ -152,11 +154,16 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
             message: "Authenticating...",
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 1500));
-        // Update state to success status
+        await prefs.setBool('savedAndAuth', true);
         emit(state.copyWith(status: 'success', token: token));
+      } else {
+        emit(
+          state.copyWith(
+            status: 'error',
+            message: "Authentication didn't complete. Try again.",
+          ),
+        );
       }
-      prefs.setBool('savedAndAuth', true);
     } catch (e) {
       emit(state.copyWith(status: 'error', message: e.toString()));
     }
@@ -178,10 +185,16 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
             message: "Authenticating...",
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 1500));
+        await prefs.setBool('savedAndAuth', true);
         emit(state.copyWith(status: 'success', token: token));
+      } else {
+        emit(
+          state.copyWith(
+            status: 'error',
+            message: "Authentication didn't complete. Try again.",
+          ),
+        );
       }
-      prefs.setBool('savedAndAuth', true);
     } catch (e) {
       emit(state.copyWith(status: 'error', message: e.toString()));
     }
@@ -430,7 +443,6 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
   ) async {
     add(FetchAuthList());
     FirebaseFirestore firestore = FirebaseFirestore.instance;
-    final prefs = await SharedPreferences.getInstance();
     bool? isConnected = await connectionStatus();
     if (isConnected) {
       try {

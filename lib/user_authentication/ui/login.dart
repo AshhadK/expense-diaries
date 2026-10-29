@@ -63,7 +63,7 @@ class _UserAuthState extends State<Login> {
     final List<String> docIdsToDelete = [];
     final List<Map<String, dynamic>> uniqueUsers = [];
     for (var user in users) {
-      final email = user['email']?.toString()?.toLowerCase();
+      final email = user['email']?.toString().toLowerCase();
       final docId = user['docId'];
       if (email == null) continue;
       if (!emailToDocId.containsKey(email)) {
@@ -96,133 +96,151 @@ class _UserAuthState extends State<Login> {
   Widget build(BuildContext context) {
     Size screenSize = MediaQuery.of(context).size;
     return Scaffold(
-      body: SingleChildScrollView(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 0,
-              child: Container(
-                width: screenSize.width,
-                height: screenSize.height / 2.2,
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(60),
-                    bottomRight: Radius.circular(60),
-                  ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [primaryColor, secondaryColor],
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: screenSize.width,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 100),
-                  const CustomLogoWidget(),
-                  const SizedBox(height: 20),
-                  Text(
-                    "Expense Diaries",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+      body: BlocBuilder<UserAuthBloc, UserAuthState>(
+        bloc: userAuthBloc,
+        builder: (context, state) {
+          final isBusy =
+              state.status == 'loading' ||
+              state.status == 'authenticating' ||
+              (state.status == 'success' && state.token.isNotEmpty);
+          return Stack(
+            children: [
+              SingleChildScrollView(
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      child: Container(
+                        width: screenSize.width,
+                        height: screenSize.height / 2.2,
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.only(
+                            bottomLeft: Radius.circular(60),
+                            bottomRight: Radius.circular(60),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [primaryColor, secondaryColor],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 35),
-                  SizedBox(
-                    height: screenSize.height / 1.6,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 35),
-                          child: Text(
-                            "Login",
+                    SizedBox(
+                      width: screenSize.width,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 100),
+                          const CustomLogoWidget(),
+                          const SizedBox(height: 20),
+                          Text(
+                            "Expense Diaries",
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               color: white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 35),
+                          SizedBox(
+                            height: screenSize.height / 1.6,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 35,
+                                  ),
+                                  child: Text(
+                                    "Login",
+                                    style: TextStyle(
+                                      color: white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 20,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 14,
+                                  ),
+                                  width: screenSize.width,
+                                  height: screenSize.height / 1.9,
+                                  decoration: ShapeDecoration(
+                                    color: white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    shadows: const [
+                                      BoxShadow(
+                                        color: Color(0x3F000000),
+                                        blurRadius: 12,
+                                        offset: Offset(4, 4),
+                                        spreadRadius: 3,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        "Enter Your Credentials",
+                                        style: TextStyle(
+                                          color: primaryColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Column(
+                                        children: [
+                                          EmailInput(
+                                            userAuthBloc: userAuthBloc,
+                                            emailFocusNode: emailFocusNode,
+                                            controllerEmail: _controllerEmail,
+                                          ),
+                                          PasswordInput(
+                                            userAuthBloc: userAuthBloc,
+                                            passwordFocusNode:
+                                                passwordFocusNode,
+                                            controllerPassword:
+                                                _controllerPassword,
+                                            controllerEmail: _controllerEmail,
+                                          ),
+                                        ],
+                                      ),
+                                      MyButton(
+                                        userAuthBloc: userAuthBloc,
+                                        controllerPassword:
+                                            _controllerPassword,
+                                        controllerEmail: _controllerEmail,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            "Welcome",
+                            style: TextStyle(
+                              color: primaryColor,
                               fontWeight: FontWeight.bold,
                               fontSize: 20,
                             ),
                           ),
-                        ),
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 18),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 14,
-                          ),
-                          width: screenSize.width,
-                          height: screenSize.height / 1.9,
-                          decoration: ShapeDecoration(
-                            color: white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            shadows: const [
-                              BoxShadow(
-                                color: Color(0x3F000000),
-                                blurRadius: 12,
-                                offset: Offset(4, 4),
-                                spreadRadius: 3,
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "Enter Your Credentials",
-                                style: TextStyle(
-                                  color: primaryColor,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              Column(
-                                children: [
-                                  EmailInput(
-                                    userAuthBloc: userAuthBloc,
-                                    emailFocusNode: emailFocusNode,
-                                    controllerEmail: _controllerEmail,
-                                  ),
-                                  PasswordInput(
-                                    userAuthBloc: userAuthBloc,
-                                    passwordFocusNode: passwordFocusNode,
-                                    controllerPassword: _controllerPassword,
-                                    controllerEmail: _controllerEmail,
-                                  ),
-                                ],
-                              ),
-                              MyButton(
-                                userAuthBloc: userAuthBloc,
-                                controllerPassword: _controllerPassword,
-                                controllerEmail: _controllerEmail,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "Welcome",
-                    style: TextStyle(
-                      color: primaryColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
-                  ),
-                  // Show all users with their uuid (token) for debug/demo
-                  /*
+                          // Show all users with their uuid (token) for debug/demo
+                          /*
                   if (allUsers.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     Text(
@@ -245,7 +263,50 @@ class _UserAuthState extends State<Login> {
                     ),
                   ],
                   */
-                ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isBusy) LoginLoadingOverlay(message: state.message),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class LoginLoadingOverlay extends StatelessWidget {
+  final String message;
+
+  const LoginLoadingOverlay({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.8),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 80,
+              height: 80,
+              child: CircularProgressIndicator(
+                color: white,
+                strokeCap: StrokeCap.round,
+                strokeWidth: 6,
+              ),
+            ),
+            const SizedBox(height: 30),
+            Text(
+              message,
+              style: TextStyle(
+                color: white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
@@ -408,56 +469,18 @@ class MyButton extends StatelessWidget {
           userAuthBloc.add(ResetCredentials());
           controllerPassword.clear();
           userAuthBloc.add(const OnChangedPasswordEvent(password: ''));
-        } else if (state.status == 'loading') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: successGreen,
-              content: Row(
-                children: [
-                  Text(state.message),
-                  const SizedBox(width: 20),
-                  state.savedEmailPassword
-                      ? CircularProgressIndicator(
-                          color: white,
-                          strokeWidth: 3,
-                          strokeCap: StrokeCap.round,
-                        )
-                      : Container(),
-                ],
-              ),
-              duration: const Duration(milliseconds: 1000),
-            ),
-          );
-        } else if (state.status == 'authenticating') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: successGreen,
-              content: Row(
-                children: [
-                  Text(state.message),
-                  const SizedBox(width: 20),
-                  CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: white,
-                    strokeCap: StrokeCap.round,
-                  ),
-                ],
-              ),
-              duration: const Duration(milliseconds: 1000),
-            ),
-          );
         } else if (state.status == 'success' && state.token.isNotEmpty) {
           controllerEmail.clear();
-          userAuthBloc.add(const OnChangedEmailEvent(email: ''));
           controllerPassword.clear();
-          userAuthBloc.add(const OnChangedPasswordEvent(password: ''));
+          // Do not dispatch email/password change events here: each of them
+          // re-emits a state that still has status 'success', which re-fires
+          // this listener and pushed a second and third HomePage instance.
+          userAuthBloc.add(ResetCredentials());
 
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (context) => const HomePage()),
           );
-
-          userAuthBloc.add(ResetCredentials());
         }
       },
       child: BlocBuilder<UserAuthBloc, UserAuthState>(
