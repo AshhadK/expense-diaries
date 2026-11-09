@@ -55,41 +55,43 @@ class ModeSelecterWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 50,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          Text(
-            "Mode",
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 16,
-              color: Colors.grey[600],
-              fontWeight: FontWeight.w500,
-            ),
+    // An account whose combined (own + entrusted) balance is zero holds no cash
+    // at all, so it is not a mode anyone can pay from. Negative and positive
+    // balances both stay; only exact zero means the account no longer exists.
+    return BlocBuilder<HomeBloc, HomeState>(
+      bloc: homeBloc,
+      builder: (context, state) {
+        final accounts = profit
+            ? state.aggregatedInvestmentList
+            : state.aggregatedHeldAccountsList;
+        return Container(
+          height: 50,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
           ),
-          SizedBox(
-            width: 40 * 5.5,
-            child: BlocBuilder<HomeBloc, HomeState>(
-              bloc: homeBloc,
-              builder: (context, state) {
-                return ValueListenableBuilder<List<Map<String, dynamic>>?>(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              Text(
+                "Mode",
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 16,
+                  color: Colors.grey[600],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              SizedBox(
+                width: 40 * 5.5,
+                child: ValueListenableBuilder<List<Map<String, dynamic>>?>(
                   valueListenable: selectedKey,
                   builder: (context, selected, child) {
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      itemCount: profit
-                          ? state.aggregatedInvestmentList.length
-                          : state.aggregatedAccountsList.length,
+                      itemCount: accounts.length,
                       itemBuilder: (context, index) {
-                        final account = profit
-                            ? state.aggregatedInvestmentList[index]
-                            : state.aggregatedAccountsList[index];
+                        final account = accounts[index];
 
                         bool isSelected =
                             selected != null &&
@@ -111,11 +113,7 @@ class ModeSelecterWidget extends StatelessWidget {
                                   height: 45,
                                   width: 45,
                                   child: Image.asset(
-                                    profit
-                                        ? state
-                                              .aggregatedInvestmentList[index]["logo"]!
-                                        : state
-                                              .aggregatedAccountsList[index]['logo'],
+                                    account['logo']?.toString() ?? '',
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -134,12 +132,12 @@ class ModeSelecterWidget extends StatelessWidget {
                       },
                     );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -402,12 +400,16 @@ class TransactionsDataDisplay extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    type == 'expense' || type == 'total'
+                    type == 'memo'
+                        ? Icons.savings
+                        : type == 'expense' || type == 'total'
                         ? Icons.arrow_upward
                         : amount < 1
                         ? Icons.arrow_upward
                         : Icons.arrow_downward,
-                    color: type == 'expense' || type == 'total'
+                    color: type == 'memo'
+                        ? primaryColor
+                        : type == 'expense' || type == 'total'
                         ? errorRed
                         : amount > 1
                         ? successGreen
@@ -452,16 +454,20 @@ class TransactionsDataDisplay extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          "${type == 'expense'
-                              ? '-'
-                              : amount < 1
-                              ? '-'
-                              : type == 'total'
-                              ? ' '
-                              : '+'} Rs. ${amount < 1 ? -amount : amount}",
+                          type == 'memo'
+                              ? "Rs. $amount"
+                              : "${type == 'expense'
+                                    ? '-'
+                                    : amount < 1
+                                    ? '-'
+                                    : type == 'total'
+                                    ? ' '
+                                    : '+'} Rs. ${amount < 1 ? -amount : amount}",
                           style: TextStyle(
                             fontSize: 16,
-                            color: type == 'expense'
+                            color: type == 'memo'
+                                ? primaryColor
+                                : type == 'expense'
                                 ? errorRed
                                 : type == 'total'
                                 ? primaryColor

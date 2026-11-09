@@ -7,6 +7,7 @@ import '../../../custom_widgets/custom_add_button.dart';
 import '../../../custom_widgets/custom_dialogs.dart';
 import '../../../custom_widgets/custom_widgets.dart';
 import '../../bloc/home_bloc.dart';
+import 'gold_page.dart';
 import 'home_page.dart';
 
 class CustomPage extends StatefulWidget {
@@ -36,8 +37,67 @@ class CustomPage extends StatefulWidget {
 class CustomPageState extends State<CustomPage> {
   String? selectedCategory;
 
-  bool _isDeletable(String name) {
-    return name != 'Al Meezan' && name != 'Pak Qatar';
+  String _rowId(Map<String, dynamic> item) => item['id']?.toString() ?? '';
+
+  int _amountOf(Map<String, dynamic> item) {
+    final raw = item['amount'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
+  bool _isGold(Map<String, dynamic> item) =>
+      item['holdingType']?.toString() == 'gold';
+
+  /// Several gold holdings are one savings line: this page shows their total
+  /// and the gold page keeps the per-holding detail.
+  List<Map<String, dynamic>> _displayList(List<Map<String, dynamic>> list) {
+    if (widget.title != 'saving') return list;
+    final gold = list.where(_isGold).toList();
+    if (gold.length < 2) return list;
+
+    final merged = Map<String, dynamic>.from(gold.first)
+      ..['amount'] = gold.fold(0, (sum, item) => sum + _amountOf(item))
+      ..['id'] = '';
+
+    final display = <Map<String, dynamic>>[];
+    var mergedShown = false;
+    for (final item in list) {
+      if (_isGold(item)) {
+        if (!mergedShown) {
+          display.add(merged);
+          mergedShown = true;
+        }
+        continue;
+      }
+      display.add(item);
+    }
+    return display;
+  }
+
+  bool _isDeletable(Map<String, dynamic> item) {
+    final name = item['name']?.toString() ?? '';
+    if (name == 'Al Meezan' || name == 'Pak Qatar') return false;
+    // The Gold row shown before any holding exists is not stored yet.
+    return widget.title != 'saving' || _rowId(item).isNotEmpty;
+  }
+
+  /// Gold opens its own page; the value set there is what savings totals up,
+  /// so the list is reloaded once that page closes.
+  VoidCallback? _onRowTap(Map<String, dynamic> item) {
+    if (widget.title != 'saving') {
+      return () {
+        widget.homeBloc.add(OnChangeExpenseType(expenseType: item["name"]));
+      };
+    }
+    if ((item['holdingType']?.toString() ?? '') != 'gold') return null;
+    return () async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const GoldPage()),
+      );
+      widget.homeBloc.add(ShowSavingsAccounts());
+    };
   }
 
   Future<void> _onCheckInPkr(
@@ -114,12 +174,7 @@ class CustomPageState extends State<CustomPage> {
 
   Widget _trailingForItem(HomeState state, Map<String, dynamic> item) {
     final holdingType = item['holdingType']?.toString() ?? '';
-    final amountRaw = item['amount'];
-    final int amount = amountRaw is int
-        ? amountRaw
-        : amountRaw is num
-        ? amountRaw.toInt()
-        : int.tryParse(amountRaw?.toString() ?? '') ?? 0;
+    final int amount = _amountOf(item);
 
     if (widget.title == 'saving') {
       final savingsName = item["name"]?.toString() ?? '';
@@ -143,18 +198,19 @@ class CustomPageState extends State<CustomPage> {
                 ),
               ),
               const SizedBox(height: 4),
-              InkWell(
-                onTap: () => _onCheckInPkr(context, state, item),
-                child: Text(
-                  'Check in PKR',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w600,
-                    color: primaryColor,
-                    fontSize: 12,
+              if (_rowId(item).isNotEmpty)
+                InkWell(
+                  onTap: () => _onCheckInPkr(context, state, item),
+                  child: Text(
+                    'Check in PKR',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w600,
+                      color: primaryColor,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         );
@@ -223,6 +279,7 @@ class CustomPageState extends State<CustomPage> {
 
   @override
   Widget build(BuildContext context) {
+    final list = _displayList(widget.list);
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -275,7 +332,7 @@ class CustomPageState extends State<CustomPage> {
                         return Flexible(
                           child: Column(
                             children: [
-                              widget.list.isEmpty
+                              list.isEmpty
                                   ? BoxShadowWidget(
                                       boxShadowChild: Center(
                                         child: Container(
@@ -292,9 +349,9 @@ class CustomPageState extends State<CustomPage> {
                                       physics:
                                           const NeverScrollableScrollPhysics(),
                                       shrinkWrap: true,
-                                      itemCount: widget.list.length,
+                                      itemCount: list.length,
                                       itemBuilder: (context, index) {
-                                        final type = widget.list[index];
+                                        final type = list[index];
                                         String subtitleText = '';
 
                                         double percentage = widget.value != 0
@@ -312,7 +369,7 @@ class CustomPageState extends State<CustomPage> {
                                                     vertical: 5,
                                                   ),
                                               child: widget.title != 'expense'
-                                                  ? _isDeletable(type["name"])
+                                                  ? _isDeletable(type)
                                                         ? Dismissible(
                                                             key: ValueKey(
                                                               '${widget.title}_${index}_${type["name"]}_${type["amount"]}_${type["date"] ?? ''}_${type["time"] ?? ''}',
@@ -416,17 +473,9 @@ class CustomPageState extends State<CustomPage> {
                                                                       type,
                                                                     ),
                                                                 onTap:
-                                                                    widget.title ==
-                                                                        'saving'
-                                                                    ? null
-                                                                    : () {
-                                                                        widget.homeBloc.add(
-                                                                          OnChangeExpenseType(
-                                                                            expenseType:
-                                                                                type["name"],
-                                                                          ),
-                                                                        );
-                                                                      },
+                                                                    _onRowTap(
+                                                                      type,
+                                                                    ),
                                                               ),
                                                             ),
                                                           )
@@ -502,18 +551,9 @@ class CustomPageState extends State<CustomPage> {
                                                                     state,
                                                                     type,
                                                                   ),
-                                                              onTap:
-                                                                  widget.title ==
-                                                                      'saving'
-                                                                  ? null
-                                                                  : () {
-                                                                      widget.homeBloc.add(
-                                                                        OnChangeExpenseType(
-                                                                          expenseType:
-                                                                              type["name"],
-                                                                        ),
-                                                                      );
-                                                                    },
+                                                              onTap: _onRowTap(
+                                                                type,
+                                                              ),
                                                             ),
                                                           )
                                                   : BoxShadowWidget(
@@ -586,18 +626,7 @@ class CustomPageState extends State<CustomPage> {
                                                               state,
                                                               type,
                                                             ),
-                                                        onTap:
-                                                            widget.title ==
-                                                                'saving'
-                                                            ? null
-                                                            : () {
-                                                                widget.homeBloc.add(
-                                                                  OnChangeExpenseType(
-                                                                    expenseType:
-                                                                        type["name"],
-                                                                  ),
-                                                                );
-                                                              },
+                                                        onTap: _onRowTap(type),
                                                       ),
                                                     ),
                                             ),

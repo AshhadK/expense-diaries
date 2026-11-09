@@ -18,7 +18,7 @@ class CustomLogoWidget extends StatelessWidget {
             blurRadius: 21,
             offset: Offset(0, 0),
             spreadRadius: 10,
-          )
+          ),
         ],
       ),
       child: Center(child: Image.asset("assets/images/logo.png")),

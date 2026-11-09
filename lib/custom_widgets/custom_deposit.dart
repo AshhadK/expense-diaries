@@ -8,8 +8,11 @@ import 'custom_widgets.dart';
 class DepositWidget extends StatefulWidget {
   final HomeBloc homeBloc;
   final bool profit;
-  const DepositWidget(
-      {super.key, required this.homeBloc, required this.profit});
+  const DepositWidget({
+    super.key,
+    required this.homeBloc,
+    required this.profit,
+  });
 
   @override
   State<DepositWidget> createState() => _DepositWidgetState();
@@ -128,18 +131,22 @@ class _DepositWidgetState extends State<DepositWidget> {
     final entered = int.tryParse(amountController.text.trim());
     if (entered == null) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Colors.red,
-        content: Text("Nothing added"),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.red,
+          content: Text("Nothing added"),
+        ),
+      );
       return;
     }
     if (selectedKey.value.isEmpty) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Colors.red,
-        content: Text("Select an investment"),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.red,
+          content: Text("Select an investment"),
+        ),
+      );
       return;
     }
     final int controllerValue;
@@ -159,9 +166,7 @@ class _DepositWidgetState extends State<DepositWidget> {
         account: {
           "name": selectedKey.value[0]["name"],
           "logo": selectedKey.value[0]['logo'],
-          "title": saveTitle.isEmpty
-              ? selectedKey.value[0]["name"]
-              : saveTitle,
+          "title": saveTitle.isEmpty ? selectedKey.value[0]["name"] : saveTitle,
           "amount": controllerValue,
           "balance": selectedKey.value[0]["amount"] + controllerValue,
           "date": dateController.text.isEmpty ? date : dateController.text,
@@ -197,7 +202,10 @@ class _DepositWidgetState extends State<DepositWidget> {
           child: Text(
             widget.profit ? "Add Profit/Loss" : "Deposit",
             style: const TextStyle(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         const Divider(),
@@ -215,21 +223,21 @@ class _DepositWidgetState extends State<DepositWidget> {
             _balanceField()
           else
             RowTextField(
-                equalTextField: false,
-                firstController: titleController,
-                secondController: amountController,
-                firstField: titleField,
-                secondField: amountField),
-        ] else
-          RowTextField(
               equalTextField: false,
               firstController: titleController,
               secondController: amountController,
               firstField: titleField,
-              secondField: amountField),
-        const SizedBox(
-          height: 30,
-        ),
+              secondField: amountField,
+            ),
+        ] else
+          RowTextField(
+            equalTextField: false,
+            firstController: titleController,
+            secondController: amountController,
+            firstField: titleField,
+            secondField: amountField,
+          ),
+        const SizedBox(height: 30),
         ModeSelecterWidget(
           homeBloc: widget.homeBloc,
           selectedKey: selectedKey,
@@ -261,7 +269,7 @@ class _DepositWidgetState extends State<DepositWidget> {
               ),
             ),
           ],
-        )
+        ),
       ],
     );
   }

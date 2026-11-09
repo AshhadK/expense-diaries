@@ -63,11 +63,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                 if (state.status == AnalyticsStatus.error)
                   _ErrorView(
                     message: state.errorMessage,
-                    onRetry: () =>
-                        analyticsBloc.add(AnalyticsLoadStarted()),
+                    onRetry: () => analyticsBloc.add(AnalyticsLoadStarted()),
                   ),
-                if (state.status == AnalyticsStatus.empty)
-                  const _EmptyView(),
+                if (state.status == AnalyticsStatus.empty) const _EmptyView(),
                 if (state.status == AnalyticsStatus.loaded) ...[
                   FilterChipsRow(
                     selected: state.filter,
@@ -86,9 +84,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                   OverviewCard(
                     overview: state.overview,
                     isMonthSelected: state.isMonthSelected,
-                    onClearSelection: () => analyticsBloc.add(
-                      AnalyticsMonthSelected(),
-                    ),
+                    onClearSelection: () =>
+                        analyticsBloc.add(AnalyticsMonthSelected()),
                   ),
                   if (state.monthDetail != null)
                     MonthDetailCard(detail: state.monthDetail!),
@@ -110,9 +107,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
 
   Widget _buildIncomeExpenseSection(AnalyticsState state) {
     final months = state.months;
-    final hasData = months.any(
-      (m) => m.income != 0 || m.expenses != 0,
-    );
+    final hasData = months.any((m) => m.income != 0 || m.expenses != 0);
     return SectionCard(
       heading: 'Income vs Expenses',
       child: Column(
@@ -126,10 +121,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           ),
           const SizedBox(height: 6),
           if (hasData)
-            IncomeExpenseChart(
-              months: months,
-              onMonthTap: _onMonthTap,
-            )
+            IncomeExpenseChart(months: months, onMonthTap: _onMonthTap)
           else
             const ChartPlaceholder(
               message: 'No income or expenses recorded for this period yet',
@@ -156,21 +148,18 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         children: [
           const ChartLegend(
             items: [
-              (label: 'Savings balance (Al Meezan + Pak Qatar)',
-                  color: Color(0xFF3159B6)),
+              (
+                label: 'Savings balance (Al Meezan + Pak Qatar)',
+                color: Color(0xFF3159B6),
+              ),
               (label: 'Net savings per month', color: Color(0xFF16BA26)),
             ],
           ),
           const SizedBox(height: 6),
           if (hasData)
-            SavingsTrendChart(
-              months: months,
-              onMonthTap: _onMonthTap,
-            )
+            SavingsTrendChart(months: months, onMonthTap: _onMonthTap)
           else
-            const ChartPlaceholder(
-              message: 'No savings activity recorded yet',
-            ),
+            const ChartPlaceholder(message: 'No savings activity recorded yet'),
           const SizedBox(height: 6),
           const Text(
             'Tap a month for its breakdown',
@@ -199,11 +188,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (total > 0)
-            DonutChart(
-              centerLabel: 'Spent',
-              centerValue: total,
-              slices: slices,
-            )
+            DonutChart(centerLabel: 'Spent', centerValue: total, slices: slices)
           else
             const ChartPlaceholder(
               message: 'No expenses recorded for this period yet',
@@ -231,11 +216,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (slices.isNotEmpty && total > 0)
-            DonutChart(
-              centerLabel: 'Value',
-              centerValue: total,
-              slices: slices,
-            )
+            DonutChart(centerLabel: 'Value', centerValue: total, slices: slices)
           else
             const ChartPlaceholder(
               message: 'No savings or investments recorded yet',
@@ -258,9 +239,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (monthsDesc.isEmpty)
-            const ChartPlaceholder(
-              message: 'No dated transactions available',
-            )
+            const ChartPlaceholder(message: 'No dated transactions available')
           else
             ...monthsDesc.map(
               (m) => GestureDetector(

@@ -12,32 +12,34 @@ const _flags = {
   'correction_bahl_recovery_60000_20261015': true,
   'correction_bahl_phantom_60000_20261015_v3': true,
   'correction_bahl_phantom_60000_20261015_v4': true,
+  'correction_mom_payable_16000': true,
   'correction_pakqatar_inout_10000_v6': true,
 };
 
 List<Map<String, dynamic>> _seed(String dateStr, String timeStr) => [
-      {
-        'name': 'Bank Al Habib',
-        'logo': 'assets/images/banks/bahl.png',
-        'title': 'Salary Cr',
-        'amount': 500000,
-        'date': dateStr,
-        'time': timeStr,
-      },
-      {
-        'name': 'Al Meezan',
-        'logo': 'assets/images/banks/almeezan.png',
-        'title': 'Received from Bank Al Habib',
-        'amount': 100000,
-        'date': dateStr,
-        'time': timeStr,
-        'category': 'investment',
-      },
-    ];
+  {
+    'name': 'Bank Al Habib',
+    'logo': 'assets/images/banks/bahl.png',
+    'title': 'Salary Cr',
+    'amount': 500000,
+    'date': dateStr,
+    'time': timeStr,
+  },
+  {
+    'name': 'Al Meezan',
+    'logo': 'assets/images/banks/almeezan.png',
+    'title': 'Received from Bank Al Habib',
+    'amount': 100000,
+    'date': dateStr,
+    'time': timeStr,
+    'category': 'investment',
+  },
+];
 
 void main() {
-  testWidgets('Add Investment on All tab shows the new entry in the list',
-      (tester) async {
+  testWidgets('Add Investment on All tab shows the new entry in the list', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final dateStr = DateFormat('dd-MMMM-yyyy').format(now);
     final timeStr = DateFormat('hh:mm a').format(now);
@@ -79,17 +81,25 @@ void main() {
       debugPrint('  ${r['name']} | ${r['title']} | ${r['amount']}');
     }
 
-    final credits = rows.where((r) =>
-        r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == 25000);
+    final credits = rows.where(
+      (r) => r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == 25000,
+    );
     debugPrint('stored 25000 credits = ${credits.length}');
 
-    debugPrint('UI shows "Rs. 25,000": '
-        '${find.text('Rs. 25,000').evaluate().length}');
-    debugPrint('UI shows Received from Bank Al Habib x '
-        '${find.textContaining('Received from Bank Al Habib').evaluate().length}');
+    debugPrint(
+      'UI shows "Rs. 25,000": '
+      '${find.text('Rs. 25,000').evaluate().length}',
+    );
+    debugPrint(
+      'UI shows Received from Bank Al Habib x '
+      '${find.textContaining('Received from Bank Al Habib').evaluate().length}',
+    );
 
     expect(credits.length, 1, reason: 'exactly one new deposit must be stored');
-    expect(find.text('Rs. 25,000'), findsWidgets,
-        reason: 'the new entry must be visible without reopening the page');
+    expect(
+      find.text('Rs. 25,000'),
+      findsWidgets,
+      reason: 'the new entry must be visible without reopening the page',
+    );
   });
 }

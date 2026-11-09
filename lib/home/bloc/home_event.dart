@@ -77,6 +77,16 @@ class DeleteInvestmentAccount extends HomeEvent {
   DeleteInvestmentAccount(this.account);
 }
 
+class DeleteDatedEntriesEvent extends HomeEvent {
+  final String date;
+  DeleteDatedEntriesEvent({required this.date});
+}
+
+class RestoreDatedEntriesEvent extends HomeEvent {
+  final String date;
+  RestoreDatedEntriesEvent({required this.date});
+}
+
 class UpdateInvestmentEvent extends HomeEvent {
   final Map<String, dynamic> originalEntry;
   final int updatedAmount;
@@ -187,6 +197,57 @@ class ConvertHoldingToPkr extends HomeEvent {
   final double? goldRatePkrPerGram24k;
 
   ConvertHoldingToPkr({required this.savingsId, this.goldRatePkrPerGram24k});
+}
+
+class CreateGoldHolding extends HomeEvent {
+  final double grams;
+  final String weightUnit;
+  final int karat;
+  final double buyingPricePkr;
+  final double sellingRate24kPerGramPkr;
+  final String date;
+
+  CreateGoldHolding({
+    required this.grams,
+    required this.weightUnit,
+    required this.karat,
+    required this.buyingPricePkr,
+    required this.sellingRate24kPerGramPkr,
+    required this.date,
+  });
+}
+
+class UpdateGoldHolding extends HomeEvent {
+  final String savingsId;
+  final double grams;
+  final String? weightUnit;
+  final int karat;
+  final double buyingRate24kPerGramPkr;
+  final double? buyingPricePkr;
+  final double sellingRate24kPerGramPkr;
+  final String? date;
+
+  /// Set only by the live rate fetch: null keeps the stored stamp, '' drops it.
+  final String? rateFetchedAt;
+
+  UpdateGoldHolding({
+    required this.savingsId,
+    required this.grams,
+    this.weightUnit,
+    required this.karat,
+    required this.buyingRate24kPerGramPkr,
+    this.buyingPricePkr,
+    required this.sellingRate24kPerGramPkr,
+    this.date,
+    this.rateFetchedAt,
+  });
+}
+
+class UpdateAllGoldRates extends HomeEvent {
+  final double rupeesPer24kGram;
+  final String fetchedAt;
+
+  UpdateAllGoldRates({required this.rupeesPer24kGram, required this.fetchedAt});
 }
 
 class WithdrawFromSavings extends HomeEvent {
@@ -422,6 +483,25 @@ class AddThirdPartyExpenseEvent extends HomeEvent {
     required this.category,
     this.date,
     this.accountName = 'Cash',
+  });
+}
+
+/// Moves entrusted money between the person's cash bucket and their money
+/// parked in an investment fund. [type] is 'invest' or 'redeem'.
+class MarkThirdPartyInvestmentEvent extends HomeEvent {
+  final String person;
+  final int amount;
+  final String type;
+  final String fund;
+  final String title;
+  final String? date;
+  MarkThirdPartyInvestmentEvent({
+    required this.person,
+    required this.amount,
+    required this.type,
+    required this.fund,
+    this.title = '',
+    this.date,
   });
 }
 

@@ -58,9 +58,7 @@ void main() {
     expect(deductions.length, 1, reason: 'source deduction row must be stored');
 
     final credits = stored.where(
-      (r) =>
-          r['name'] == 'Al Meezan' &&
-          (r['amount'] as num).toInt() == 25000,
+      (r) => r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == 25000,
     );
     expect(credits.length, 1);
   });

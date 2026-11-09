@@ -203,7 +203,6 @@ class _ThirdPartyMonthlyPageState extends State<ThirdPartyMonthlyPage> {
                                       ],
                                     ),
                                     const SizedBox(height: 8),
-                                    
                                   ],
                                 ),
                               ),
@@ -224,8 +223,9 @@ class _ThirdPartyMonthlyPageState extends State<ThirdPartyMonthlyPage> {
                                     final po = p['returned'] ?? 0;
                                     final pNet = pr - ps - po;
                                     return Padding(
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
                                       child: Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
@@ -266,4 +266,3 @@ class _ThirdPartyMonthlyPageState extends State<ThirdPartyMonthlyPage> {
     );
   }
 }
-

@@ -30,17 +30,15 @@ class BankAccountPickerDropDown extends StatelessWidget {
                   SizedBox(
                     height: 40,
                     width: 40,
-                    child: Image.asset(
-                      list[index]['logo'],
-                      fit: BoxFit.fill,
-                    ),
+                    child: Image.asset(list[index]['logo'], fit: BoxFit.fill),
                   )
                 else
                   Container(
                     height: 40,
                     width: 40,
                     decoration: BoxDecoration(
-                      color: list[index].containsKey('amount') &&
+                      color:
+                          list[index].containsKey('amount') &&
                               (list[index]['amount'] is int) &&
                               (list[index]['amount'] < 0)
                           ? Colors.red[100]
@@ -53,7 +51,8 @@ class BankAccountPickerDropDown extends StatelessWidget {
                             ? list[index]['name'].toString()[0].toUpperCase()
                             : "?",
                         style: TextStyle(
-                          color: list[index].containsKey('amount') &&
+                          color:
+                              list[index].containsKey('amount') &&
                                   (list[index]['amount'] is int) &&
                                   (list[index]['amount'] < 0)
                               ? errorRed

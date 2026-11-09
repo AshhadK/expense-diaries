@@ -24,14 +24,17 @@ final NumberFormat _rsFormat = NumberFormat('#,##0');
 
 String formatRs(int value) => 'Rs ${_rsFormat.format(value)}';
 
-String formatRsSigned(int value) =>
-    value >= 0 ? '+ Rs ${_rsFormat.format(value)}' : '- Rs ${_rsFormat.format(value.abs())}';
+String formatRsSigned(int value) => value >= 0
+    ? '+ Rs ${_rsFormat.format(value)}'
+    : '- Rs ${_rsFormat.format(value.abs())}';
 
 String formatCompact(int value) {
   final abs = value.abs();
   if (abs >= 10000000) return '${(value / 10000000).toStringAsFixed(1)}Cr';
   if (abs >= 100000) return '${(value / 100000).toStringAsFixed(1)}L';
-  if (abs >= 1000) return '${(value / 1000).toStringAsFixed(abs >= 10000 ? 0 : 1)}k';
+  if (abs >= 1000) {
+    return '${(value / 1000).toStringAsFixed(abs >= 10000 ? 0 : 1)}k';
+  }
   return '$value';
 }
 
@@ -114,11 +117,7 @@ class _IncomeExpensePainter extends CustomPainter {
     // Grid lines + y labels.
     for (int i = 0; i <= 3; i++) {
       final y = topPadding + chartHeight * (1 - i / 3);
-      canvas.drawLine(
-        Offset(labelArea, y),
-        Offset(size.width, y),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(labelArea, y), Offset(size.width, y), gridPaint);
       final tp = TextPainter(
         text: TextSpan(
           text: formatCompact((maxValue * i / 3).round()),
@@ -131,9 +130,7 @@ class _IncomeExpensePainter extends CustomPainter {
 
     final slot = chartWidth / months.length;
     final barWidth = slot * 0.26;
-    final labelStride = months.length <= 8
-        ? 1
-        : (months.length / 7).ceil();
+    final labelStride = months.length <= 8 ? 1 : (months.length / 7).ceil();
 
     for (int i = 0; i < months.length; i++) {
       final m = months[i];
@@ -159,10 +156,7 @@ class _IncomeExpensePainter extends CustomPainter {
 
       if (i % labelStride == 0 || i == months.length - 1) {
         final tp = TextPainter(
-          text: TextSpan(
-            text: monthShortLabel(m),
-            style: labelStyle,
-          ),
+          text: TextSpan(text: monthShortLabel(m), style: labelStyle),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(
@@ -307,9 +301,7 @@ class _SavingsTrendPainter extends CustomPainter {
     );
 
     final barWidth = slot * 0.42;
-    final labelStride = months.length <= 8
-        ? 1
-        : (months.length / 7).ceil();
+    final labelStride = months.length <= 8 ? 1 : (months.length / 7).ceil();
 
     for (int i = 0; i < months.length; i++) {
       final m = months[i];
@@ -485,17 +477,9 @@ class _DonutPainter extends CustomPainter {
           ? formatCompact(centerValue)
           : _rsFormat.format(centerValue),
       4,
-      TextStyle(
-        fontSize: 17,
-        color: primaryColor,
-        fontWeight: FontWeight.w700,
-      ),
+      TextStyle(fontSize: 17, color: primaryColor, fontWeight: FontWeight.w700),
     );
-    centerText(
-      'Rs',
-      22,
-      const TextStyle(fontSize: 10, color: Colors.black54),
-    );
+    centerText('Rs', 22, const TextStyle(fontSize: 10, color: Colors.black54));
   }
 
   @override

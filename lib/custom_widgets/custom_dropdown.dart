@@ -36,10 +36,7 @@ class DropDown extends StatelessWidget {
           }).toList(),
           isExpanded: true,
           underline: const SizedBox.shrink(), // Removes the default underline
-          hint: const Text(
-            'Select',
-            style: TextStyle(color: Colors.grey),
-          ),
+          hint: const Text('Select', style: TextStyle(color: Colors.grey)),
           style: const TextStyle(color: Colors.black), // Dropdown text color
         ),
       ),

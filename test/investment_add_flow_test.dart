@@ -31,8 +31,11 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 500));
 
     expect(bloc.state.aggregatedAccountsList, isNotEmpty);
-    final cashBefore = bloc.state.aggregatedAccountsList
-        .firstWhere((a) => a['name'] == 'Cash')['amount'] as int;
+    final cashBefore =
+        bloc.state.aggregatedAccountsList.firstWhere(
+              (a) => a['name'] == 'Cash',
+            )['amount']
+            as int;
     expect(cashBefore, 10000);
 
     // This is exactly what the "Add Investment" dialog submits:
@@ -71,11 +74,10 @@ void main() {
     // ignore: avoid_print
     print('STORED ROWS: ${jsonEncode(stored)}');
 
-    final cashAfter = bloc.state.aggregatedAccountsList
-        .firstWhere(
-          (a) => a['name'] == 'Cash',
-          orElse: () => {'amount': null},
-        )['amount'];
+    final cashAfter = bloc.state.aggregatedAccountsList.firstWhere(
+      (a) => a['name'] == 'Cash',
+      orElse: () => {'amount': null},
+    )['amount'];
     // ignore => print
     print('CASH AFTER (accounts page): $cashAfter');
     print('TOTAL BALANCE (balanceValue): ${bloc.state.balanceValue}');

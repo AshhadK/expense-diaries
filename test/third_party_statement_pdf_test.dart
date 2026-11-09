@@ -92,7 +92,9 @@ void main() {
   test('a month with no records still builds', () async {
     final bytes = await buildThirdPartyStatementPdf(
       person: 'Ali Raza',
-      entries: [_entry(type: 'fund_in', amount: 500, date: lastMonth, balance: 500)],
+      entries: [
+        _entry(type: 'fund_in', amount: 500, date: lastMonth, balance: 500),
+      ],
       overallBalance: 500,
       fullHistory: false,
     );
@@ -100,17 +102,20 @@ void main() {
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
   });
 
-  test('entries with unparsable dates are skipped instead of crashing', () async {
-    final bytes = await buildThirdPartyStatementPdf(
-      person: 'Ali Raza',
-      entries: [
-        {'person': 'Ali Raza', 'type': 'fund_in', 'amount': 700, 'date': ''},
-        ...entries,
-      ],
-      overallBalance: 4500,
-      fullHistory: true,
-    );
+  test(
+    'entries with unparsable dates are skipped instead of crashing',
+    () async {
+      final bytes = await buildThirdPartyStatementPdf(
+        person: 'Ali Raza',
+        entries: [
+          {'person': 'Ali Raza', 'type': 'fund_in', 'amount': 700, 'date': ''},
+          ...entries,
+        ],
+        overallBalance: 4500,
+        fullHistory: true,
+      );
 
-    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-  });
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    },
+  );
 }

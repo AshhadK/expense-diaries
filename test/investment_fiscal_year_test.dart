@@ -11,24 +11,26 @@ const _flags = {
   'correction_bahl_recovery_60000_20261015': true,
   'correction_bahl_phantom_60000_20261015_v3': true,
   'correction_bahl_phantom_60000_20261015_v4': true,
+  'correction_mom_payable_16000': true,
   'correction_pakqatar_inout_10000_v6': true,
 };
 
 List<Map<String, dynamic>> _row(String date) => [
-      {
-        'name': 'Al Meezan',
-        'logo': 'assets/images/banks/almeezan.png',
-        'title': 'Received from Bank Al Habib',
-        'amount': 100000,
-        'date': date,
-        'time': '10:00 AM',
-        'category': 'investment',
-      },
-    ];
+  {
+    'name': 'Al Meezan',
+    'logo': 'assets/images/banks/almeezan.png',
+    'title': 'Received from Bank Al Habib',
+    'amount': 100000,
+    'date': date,
+    'time': '10:00 AM',
+    'category': 'investment',
+  },
+];
 
 void main() {
-  testWidgets('fiscal year option groups Jul-Jun entries into one FY',
-      (tester) async {
+  testWidgets('fiscal year option groups Jul-Jun entries into one FY', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'token': 'test-user',
       ..._flags,

@@ -127,10 +127,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       }
       var selectedAccountData = widget.accountsList.firstWhere(
         (account) => account['name'] == selectedAccount,
-        orElse: () => {
-          'name': 'Cash',
-          'logo': 'assets/images/banks/cash.png',
-        },
+        orElse: () => {'name': 'Cash', 'logo': 'assets/images/banks/cash.png'},
       );
 
       widget.onAddAccount({

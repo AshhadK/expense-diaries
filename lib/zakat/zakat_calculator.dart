@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 /// stays unit-testable.
 
 const double goldNisabGrams = 87.48; // 7.5 tola
-const double silverNisabGrams = 612.36; // 52.5 tola
 const int lunarYearDays = 354;
 const double zakatRate = 0.025;
 
@@ -73,8 +72,6 @@ class BalanceSeries {
 }
 
 class ZakatResult {
-  final double goldNisabPkr;
-  final double silverNisabPkr;
   final double nisabPkr;
   final Map<ZakatBucket, int> buckets;
   final BalanceSeries series;
@@ -95,8 +92,6 @@ class ZakatResult {
   final DateTime today;
 
   const ZakatResult({
-    required this.goldNisabPkr,
-    required this.silverNisabPkr,
     required this.nisabPkr,
     required this.buckets,
     required this.series,
@@ -280,16 +275,10 @@ BalanceSeries buildSeries(List<ZakatEvent> events) {
 ZakatResult computeZakat({
   required List<ZakatRow> rows,
   required double goldRate24kPerGramPkr,
-  required double silverRatePerGramPkr,
   required DateTime today,
 }) {
-  final goldNisab = goldNisabGrams * goldRate24kPerGramPkr;
-  final silverNisab = silverNisabGrams * silverRatePerGramPkr;
-  // Hanafi: whoever holds either nisab is saahib-e-nisab, so the lower of the
-  // two money values is the operative threshold.
-  final nisab = goldNisab > 0 && silverNisab > 0
-      ? (goldNisab < silverNisab ? goldNisab : silverNisab)
-      : (goldNisab > 0 ? goldNisab : silverNisab);
+  // Hanafi threshold the app works from: 7.5 tola of 24K gold.
+  final nisab = goldNisabGrams * goldRate24kPerGramPkr;
 
   final events = eventsFromRows(rows);
   final series = buildSeries(events);
@@ -342,8 +331,6 @@ ZakatResult computeZakat({
   }
 
   return ZakatResult(
-    goldNisabPkr: goldNisab,
-    silverNisabPkr: silverNisab,
     nisabPkr: nisab,
     buckets: buckets,
     series: series,

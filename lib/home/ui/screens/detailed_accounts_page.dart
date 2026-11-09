@@ -62,6 +62,84 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     return false;
   }
 
+  /// Person carried on a payable/receivable ledger row title.
+  static const List<String> _ledgerTitlePrefixes = [
+    'Payable booked - ',
+    'Payable removed - ',
+    'Paid to ',
+    'Receivable booked - ',
+    'Receivable removed - ',
+    'Received from ',
+    'Repaid loan to ',
+    'Loan repayment from ',
+  ];
+
+  String? _ledgerPerson(String title) {
+    for (final prefix in _ledgerTitlePrefixes) {
+      if (title.startsWith(prefix)) {
+        final person = title.substring(prefix.length).trim().toLowerCase();
+        return person.isEmpty ? null : person;
+      }
+    }
+    return null;
+  }
+
+  /// Booking a payable and collecting a receivable both put cash into an
+  /// account, but neither is money earned: the payable's repayment and the
+  /// receivable's original outlay are their counterparts. Once a deposit is
+  /// fully covered by its counterpart rows for that person it nets to zero, so
+  /// it is no longer a deposit and is left off this page. Partially covered
+  /// bookings still hold cash and stay listed.
+  Set<int> _nettedLedgerIndices(
+    List<Map<String, dynamic>> accounts,
+    Set<String> deletedKeys,
+  ) {
+    final Map<String, int> offsetByPair = {};
+    final Map<String, List<int>> depositIndexByPair = {};
+
+    for (var i = 0; i < accounts.length; i++) {
+      final tx = accounts[i];
+      if (_isThirdPartyRelated(tx)) continue;
+      final category = (tx['category']?.toString() ?? '').toLowerCase();
+      if (category != 'payable' && category != 'receivable') continue;
+      final person = _ledgerPerson(tx['title']?.toString() ?? '');
+      if (person == null) continue;
+      final key = '$category|$person';
+      final amount = _txAmount(tx);
+      if (amount < 0) {
+        offsetByPair[key] = (offsetByPair[key] ?? 0) + amount.abs();
+      } else if (amount > 0) {
+        final depositKey =
+            '${tx['name']?.toString() ?? ''}'
+            '|${tx['date']?.toString() ?? ''} ${tx['time']?.toString() ?? ''}'
+            '|$amount';
+        if (deletedKeys.contains(depositKey)) continue;
+        (depositIndexByPair[key] ??= <int>[]).add(i);
+      }
+    }
+
+    final Set<int> netted = {};
+    for (final entry in depositIndexByPair.entries) {
+      int remaining = offsetByPair[entry.key] ?? 0;
+      final indices = entry.value
+        ..sort((a, b) {
+          final aDt = _parseTxDateTime(accounts[a]);
+          final bDt = _parseTxDateTime(accounts[b]);
+          if (aDt == null && bDt == null) return a.compareTo(b);
+          if (aDt == null) return 1;
+          if (bDt == null) return -1;
+          return aDt.compareTo(bDt);
+        });
+      for (final i in indices) {
+        final amount = _txAmount(accounts[i]);
+        if (amount > remaining) break;
+        remaining -= amount;
+        netted.add(i);
+      }
+    }
+    return netted;
+  }
+
   DateTime? _parseTxDateTime(Map<String, dynamic> tx) {
     final dateString = tx['date']?.toString() ?? '';
     final timeString = tx['time']?.toString() ?? '';
@@ -163,8 +241,11 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
     }
 
     final List<Map<String, dynamic>> deposits = [];
-    for (final tx in accounts) {
+    final Set<int> nettedIndices = _nettedLedgerIndices(accounts, deletedKeys);
+    for (var i = 0; i < accounts.length; i++) {
+      final tx = accounts[i];
       if (_isThirdPartyRelated(tx)) continue;
+      if (nettedIndices.contains(i)) continue;
       if (widget.accountName != null &&
           widget.accountName!.isNotEmpty &&
           (tx['name']?.toString() ?? '') != widget.accountName) {

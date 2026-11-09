@@ -636,7 +636,7 @@ class _InvestmentsPageState extends State<InvestmentsPage>
                       children: [
                         if (state.balanceValue != 0)
                           _actionButton(
-                            icon: Icons.savings_outlined,
+                            icon: Icons.add_circle_outline,
                             label: 'Add Investment',
                             color: primaryColor,
                             onTap: () {

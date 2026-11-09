@@ -64,8 +64,11 @@ class Budget extends StatelessWidget {
                       ),
                       child: GestureDetector(
                         onTap: () {
-                          homeBloc.add(ViewSalaryObscure(
-                              isSalaryObscure: !state.isSalaryObscure));
+                          homeBloc.add(
+                            ViewSalaryObscure(
+                              isSalaryObscure: !state.isSalaryObscure,
+                            ),
+                          );
                         },
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

@@ -61,6 +61,21 @@ class _SavingsPageState extends State<SavingsPage> {
           return amount != 0;
         }).toList();
 
+        // Gold always keeps a row here so its page stays reachable; with no
+        // holding yet the row opens the page, where Add Gold does the saving.
+        final hasGoldHolding = filteredSavings.any(
+          (item) => (item['holdingType']?.toString() ?? '') == 'gold',
+        );
+        if (!hasGoldHolding) {
+          filteredSavings.insert(0, {
+            'id': '',
+            'name': 'Gold',
+            'logo': 'assets/images/banks/gold.png',
+            'amount': 0,
+            'holdingType': 'gold',
+          });
+        }
+
         return CustomPage(
           title: 'saving',
           list: filteredSavings,

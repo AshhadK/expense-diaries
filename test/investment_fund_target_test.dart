@@ -12,37 +12,38 @@ const _flags = {
   'correction_bahl_recovery_60000_20261015': true,
   'correction_bahl_phantom_60000_20261015_v3': true,
   'correction_bahl_phantom_60000_20261015_v4': true,
+  'correction_mom_payable_16000': true,
   'correction_pakqatar_inout_10000_v6': true,
 };
 
 List<Map<String, dynamic>> _seed(String dateStr, String timeStr) => [
-      {
-        'name': 'Bank Al Habib',
-        'logo': 'assets/images/banks/bahl.png',
-        'title': 'Salary Cr',
-        'amount': 500000,
-        'date': dateStr,
-        'time': timeStr,
-      },
-      {
-        'name': 'Al Meezan',
-        'logo': 'assets/images/banks/almeezan.png',
-        'title': 'Received from Bank Al Habib',
-        'amount': 100000,
-        'date': dateStr,
-        'time': timeStr,
-        'category': 'investment',
-      },
-      {
-        'name': 'Pak Qatar',
-        'logo': 'assets/images/banks/pakqatar.png',
-        'title': 'Received from Bank Al Habib',
-        'amount': 200000,
-        'date': dateStr,
-        'time': timeStr,
-        'category': 'investment',
-      },
-    ];
+  {
+    'name': 'Bank Al Habib',
+    'logo': 'assets/images/banks/bahl.png',
+    'title': 'Salary Cr',
+    'amount': 500000,
+    'date': dateStr,
+    'time': timeStr,
+  },
+  {
+    'name': 'Al Meezan',
+    'logo': 'assets/images/banks/almeezan.png',
+    'title': 'Received from Bank Al Habib',
+    'amount': 100000,
+    'date': dateStr,
+    'time': timeStr,
+    'category': 'investment',
+  },
+  {
+    'name': 'Pak Qatar',
+    'logo': 'assets/images/banks/pakqatar.png',
+    'title': 'Received from Bank Al Habib',
+    'amount': 200000,
+    'date': dateStr,
+    'time': timeStr,
+    'category': 'investment',
+  },
+];
 
 Future<List<Map<String, dynamic>>> _stored() async {
   final prefs = await SharedPreferences.getInstance();
@@ -51,8 +52,9 @@ Future<List<Map<String, dynamic>>> _stored() async {
 }
 
 void main() {
-  testWidgets('Add Investment from the Pak Qatar tab credits Pak Qatar',
-      (tester) async {
+  testWidgets('Add Investment from the Pak Qatar tab credits Pak Qatar', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final dateStr = DateFormat('dd-MMMM-yyyy').format(now);
     final timeStr = DateFormat('hh:mm a').format(now);
@@ -88,17 +90,23 @@ void main() {
     for (final r in rows) {
       debugPrint('  ${r['name']} | ${r['title']} | ${r['amount']}');
     }
-    final pakQatarCredit = rows.any((r) =>
-        r['name'] == 'Pak Qatar' && (r['amount'] as num).toInt() == 25000);
-    final alMeezanCredit = rows.any((r) =>
-        r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == 25000);
+    final pakQatarCredit = rows.any(
+      (r) => r['name'] == 'Pak Qatar' && (r['amount'] as num).toInt() == 25000,
+    );
+    final alMeezanCredit = rows.any(
+      (r) => r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == 25000,
+    );
     debugPrint('pakQatarCredit=$pakQatarCredit alMeezanCredit=$alMeezanCredit');
-    expect(pakQatarCredit, isTrue,
-        reason: 'money was credited to the wrong fund');
+    expect(
+      pakQatarCredit,
+      isTrue,
+      reason: 'money was credited to the wrong fund',
+    );
   });
 
-  testWidgets('Withdraw from the Pak Qatar tab debits Pak Qatar',
-      (tester) async {
+  testWidgets('Withdraw from the Pak Qatar tab debits Pak Qatar', (
+    tester,
+  ) async {
     final now = DateTime.now();
     final dateStr = DateFormat('dd-MMMM-yyyy').format(now);
     final timeStr = DateFormat('hh:mm a').format(now);
@@ -134,12 +142,17 @@ void main() {
     for (final r in rows) {
       debugPrint('  ${r['name']} | ${r['title']} | ${r['amount']}');
     }
-    final pakQatarDebit = rows.any((r) =>
-        r['name'] == 'Pak Qatar' && (r['amount'] as num).toInt() == -30000);
-    final alMeezanDebit = rows.any((r) =>
-        r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == -30000);
+    final pakQatarDebit = rows.any(
+      (r) => r['name'] == 'Pak Qatar' && (r['amount'] as num).toInt() == -30000,
+    );
+    final alMeezanDebit = rows.any(
+      (r) => r['name'] == 'Al Meezan' && (r['amount'] as num).toInt() == -30000,
+    );
     debugPrint('pakQatarDebit=$pakQatarDebit alMeezanDebit=$alMeezanDebit');
-    expect(pakQatarDebit, isTrue,
-        reason: 'money was withdrawn from the wrong fund');
+    expect(
+      pakQatarDebit,
+      isTrue,
+      reason: 'money was withdrawn from the wrong fund',
+    );
   });
 }

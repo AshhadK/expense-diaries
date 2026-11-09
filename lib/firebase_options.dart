@@ -83,5 +83,4 @@ class DefaultFirebaseOptions {
     authDomain: 'expense-diaries-cfac9.firebaseapp.com',
     storageBucket: 'expense-diaries-cfac9.firebasestorage.app',
   );
-
 }

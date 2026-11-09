@@ -159,7 +159,8 @@ class AnalyticsCalculator {
       if (dt == null) continue;
 
       final key = _stampKey(dt);
-      if (accountName.isNotEmpty && deletedKeys.contains('$accountName|$key|$amount')) {
+      if (accountName.isNotEmpty &&
+          deletedKeys.contains('$accountName|$key|$amount')) {
         continue;
       }
 
@@ -187,7 +188,9 @@ class AnalyticsCalculator {
     final investmentEntries = <_DatedAmount>[];
     for (final tx in data.accounts) {
       if (!_isInvestmentAccount(_str(tx['name']))) continue;
-      investmentEntries.add(_DatedAmount(_parseTxDateTime(tx), _int(tx['amount'])));
+      investmentEntries.add(
+        _DatedAmount(_parseTxDateTime(tx), _int(tx['amount'])),
+      );
     }
     investmentEntries.sort((a, b) {
       final aDt = a.dt;

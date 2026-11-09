@@ -19,7 +19,8 @@ extension AnalyticsFilterX on AnalyticsFilter {
   }
 }
 
-String monthKeyOf(int year, int month) => '$year-${month.toString().padLeft(2, '0')}';
+String monthKeyOf(int year, int month) =>
+    '$year-${month.toString().padLeft(2, '0')}';
 
 class MonthStats {
   final int year;
@@ -50,8 +51,7 @@ class MonthStats {
 
   double? get savingsRate => income > 0 ? (netSavings / income) * 100 : null;
 
-  bool get hasActivity =>
-      income != 0 || expenses != 0 || investments != 0;
+  bool get hasActivity => income != 0 || expenses != 0 || investments != 0;
 
   MonthStats copyWith({
     int? income,
@@ -69,7 +69,8 @@ class MonthStats {
       expenses: expenses ?? this.expenses,
       investments: investments ?? this.investments,
       investmentDeposits: investmentDeposits ?? this.investmentDeposits,
-      investmentWithdrawals: investmentWithdrawals ?? this.investmentWithdrawals,
+      investmentWithdrawals:
+          investmentWithdrawals ?? this.investmentWithdrawals,
       investmentProfitLoss: investmentProfitLoss ?? this.investmentProfitLoss,
       savingsBalanceEnd: savingsBalanceEnd ?? this.savingsBalanceEnd,
     );
@@ -91,16 +92,16 @@ class MonthStats {
 
   @override
   int get hashCode => Object.hash(
-        year,
-        month,
-        income,
-        expenses,
-        investments,
-        investmentDeposits,
-        investmentWithdrawals,
-        investmentProfitLoss,
-        savingsBalanceEnd,
-      );
+    year,
+    month,
+    income,
+    expenses,
+    investments,
+    investmentDeposits,
+    investmentWithdrawals,
+    investmentProfitLoss,
+    savingsBalanceEnd,
+  );
 }
 
 class PeriodStats {
@@ -185,7 +186,11 @@ class FinancialPosition {
   });
 
   int get totalAssets =>
-      cashBalance + investmentValue + otherSavings + receivables + thirdPartyOwedToYou;
+      cashBalance +
+      investmentValue +
+      otherSavings +
+      receivables +
+      thirdPartyOwedToYou;
 
   int get totalLiabilities => payables + thirdPartyHeld;
 

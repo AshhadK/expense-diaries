@@ -92,8 +92,7 @@ class _LoansWidgetState extends State<LoansWidget> {
     if (homeBloc.state.aggregatedAccountsList.isNotEmpty) {
       homeBloc.add(
         OnChangedTransferSecondAccount(
-          secondAccount:
-              homeBloc.state.aggregatedAccountsList[0]['logo'],
+          secondAccount: homeBloc.state.aggregatedAccountsList[0]['logo'],
         ),
       );
     }
@@ -103,8 +102,7 @@ class _LoansWidgetState extends State<LoansWidget> {
     if (homeBloc.state.aggregatedAccountsList.isNotEmpty) {
       homeBloc.add(
         OnChangedTransferFirstAccount(
-          firstAccount:
-              homeBloc.state.aggregatedAccountsList[0]['logo'],
+          firstAccount: homeBloc.state.aggregatedAccountsList[0]['logo'],
         ),
       );
     }
@@ -119,8 +117,9 @@ class _LoansWidgetState extends State<LoansWidget> {
     return BlocBuilder<HomeBloc, HomeState>(
       bloc: homeBloc,
       builder: (context, state) {
-        final loanReceivables =
-            state.accountsReceivable.where(_isLoanEntry).toList();
+        final loanReceivables = state.accountsReceivable
+            .where(_isLoanEntry)
+            .toList();
         final loanPayables = state.accountsPayable.where(_isLoanEntry).toList();
         final int given = loanReceivables.fold(
           0,
@@ -395,11 +394,7 @@ class LoanFormWidget extends StatefulWidget {
   final HomeBloc homeBloc;
   final bool give;
 
-  const LoanFormWidget({
-    super.key,
-    required this.homeBloc,
-    required this.give,
-  });
+  const LoanFormWidget({super.key, required this.homeBloc, required this.give});
 
   @override
   State<LoanFormWidget> createState() => _LoanFormWidgetState();
@@ -433,7 +428,7 @@ class _LoanFormWidgetState extends State<LoanFormWidget> {
   void _submit() {
     final person = titleController.text.trim();
     final amount = int.tryParse(amountController.text) ?? 0;
-    final accounts = widget.homeBloc.state.aggregatedAccountsList;
+    final accounts = widget.homeBloc.state.aggregatedHeldAccountsList;
     final account = selectedKey.value.isNotEmpty
         ? selectedKey.value.first
         : (accounts.isNotEmpty ? accounts.first : const <String, dynamic>{});
@@ -447,10 +442,6 @@ class _LoanFormWidgetState extends State<LoanFormWidget> {
     if (person.isEmpty) return fail("Enter the person's name");
     if (amount <= 0) return fail("Enter a valid amount");
     if (account.isEmpty) return fail("Select an account");
-    final balance = (account['amount'] as num?)?.toInt();
-    if (widget.give && balance != null && balance < amount) {
-      return fail("Insufficient funds in ${account['name']}");
-    }
 
     final now = DateTime.now();
     final date = dateController.text.isNotEmpty
@@ -655,7 +646,7 @@ class _LedgerSettleWidgetState extends State<LedgerSettleWidget> {
 
   void _submit() {
     final amount = int.tryParse(amountController.text.trim()) ?? 0;
-    final accounts = widget.homeBloc.state.aggregatedAccountsList;
+    final accounts = widget.homeBloc.state.aggregatedHeldAccountsList;
     final account = selectedKey.value.isNotEmpty
         ? selectedKey.value.first
         : (accounts.isNotEmpty ? accounts.first : const <String, dynamic>{});
@@ -670,10 +661,6 @@ class _LedgerSettleWidgetState extends State<LedgerSettleWidget> {
     if (amount <= 0) return fail("Enter a valid amount");
     if (account.isEmpty) return fail("Select an account");
     if (amount > outstanding) return fail("Amount exceeds outstanding");
-    final balance = (account['amount'] as num?)?.toInt();
-    if (widget.payable && balance != null && balance < amount) {
-      return fail("Insufficient funds in ${account['name']}");
-    }
 
     widget.homeBloc.add(
       widget.payable
@@ -814,7 +801,6 @@ void showAddAccountDialog(
               final bool isSavings = title == 'savings';
               final List<Map<String, dynamic>> savingsTypeOptions = const [
                 {'name': 'Savings'},
-                {'name': 'Gold'},
                 {'name': 'Pounds (GBP)'},
               ];
               final List<Map<String, dynamic>> savingsAccountOptions = isSavings
@@ -884,15 +870,9 @@ void showAddAccountDialog(
                       secondController: amountController,
                       firstField: titleField,
                       secondField: amountField,
-                      firstHintText: isSavings
-                          ? (localSavingsEntryType == 'Gold'
-                                ? 'Grams'
-                                : 'Saving name')
-                          : null,
+                      firstHintText: isSavings ? 'Saving name' : null,
                       secondHintText: isSavings
-                          ? (localSavingsEntryType == 'Gold'
-                                ? 'Karat'
-                                : localSavingsEntryType == 'Pounds (GBP)'
+                          ? (localSavingsEntryType == 'Pounds (GBP)'
                                 ? 'Amount (GBP)'
                                 : 'Amount (PKR)')
                           : 'Amount',
@@ -982,57 +962,7 @@ void showAddAccountDialog(
                                 .microsecondsSinceEpoch
                                 .toString();
 
-                            if (localSavingsEntryType == 'Gold') {
-                              final double? grams = double.tryParse(
-                                titleController.text.trim(),
-                              );
-                              final int? karat = int.tryParse(
-                                amountController.text.trim(),
-                              );
-                              if (grams == null || grams <= 0) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: Colors.red,
-                                    content: Text("Enter grams"),
-                                  ),
-                                );
-                                return;
-                              }
-                              if (karat == null || karat <= 0 || karat > 24) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: Colors.red,
-                                    content: Text("Enter karat (1-24)"),
-                                  ),
-                                );
-                                return;
-                              }
-
-                              homeBloc.add(
-                                AddSavingsAccounts(
-                                  account: {
-                                    "id": id,
-                                    "name": "Gold",
-                                    "logo": "assets/images/banks/gold.png",
-                                    "amount": 0,
-                                    "title": "Gold",
-                                    "holdingType": "gold",
-                                    "grams": grams,
-                                    "karat": karat,
-                                    "date": date,
-                                    "time": time,
-                                  },
-                                ),
-                              );
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: successGreen,
-                                  content: const Text("Gold added"),
-                                ),
-                              );
-                            } else if (localSavingsEntryType ==
-                                'Pounds (GBP)') {
+                            if (localSavingsEntryType == 'Pounds (GBP)') {
                               final double? units = double.tryParse(
                                 amountController.text.trim(),
                               );
@@ -1143,6 +1073,241 @@ void showAddAccountDialog(
                 ],
               );
             },
+          );
+        },
+      );
+    },
+  );
+}
+
+void showGoldDialog(
+  BuildContext context,
+  HomeBloc homeBloc, {
+  Map<String, dynamic>? holding,
+}) {
+  final dateDialect = DateFormat('dd-MMMM-yyyy');
+  final money = NumberFormat('#,##0');
+  final measure = NumberFormat('#,##0.###');
+  final editing = holding != null;
+
+  String storedText(String key) => holding?[key]?.toString() ?? '';
+  double stored(String key) => double.tryParse(storedText(key)) ?? 0;
+
+  final storedGrams = stored('grams');
+  final storedKarat = stored('karat');
+  final storedPureGrams = storedGrams * (storedKarat / 24.0);
+  final storedRate = stored('goldRate24kPerGramPkr');
+  final storedPrice = stored('buyingPricePkr') > 0
+      ? stored('buyingPricePkr')
+      : storedPureGrams * stored('buyingRate24kPerGramPkr');
+  final storedDate = storedText('date');
+
+  final weightController = TextEditingController(
+    text: storedGrams <= 0
+        ? ''
+        : measure.format(
+            holding?['weightUnit'] == 'tola'
+                ? storedGrams / goldGramsPerTola
+                : storedGrams,
+          ),
+  );
+  final priceController = TextEditingController(
+    text: storedPrice > 0 ? money.format(storedPrice.round()) : '',
+  );
+  final rateController = TextEditingController(
+    text: storedRate > 0 ? money.format(storedRate.round()) : '',
+  );
+  final dateController = TextEditingController(
+    text: storedDate.isNotEmpty
+        ? storedDate
+        : dateDialect.format(DateTime.now()),
+  );
+
+  String weightUnit = holding?['weightUnit'] == 'tola' ? 'Tola' : 'Grams';
+  String karatLabel = storedKarat > 0 ? '${storedKarat.round()}K' : '24K';
+
+  showDialog(
+    context: context,
+    barrierColor: const Color.fromARGB(220, 0, 0, 0),
+    builder: (BuildContext context) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            backgroundColor: primaryColor,
+            title: Text(
+              editing ? 'Modify Gold' : 'Add Gold',
+              style: const TextStyle(color: Colors.white),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: weightController,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Weight ($weightUnit)',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: weightUnit,
+                    decoration: const InputDecoration(
+                      hintText: 'Unit',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Grams', child: Text('Grams')),
+                      DropdownMenuItem(value: 'Tola', child: Text('Tola')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => weightUnit = value);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: karatLabel,
+                    decoration: const InputDecoration(
+                      hintText: 'Karat',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '24K', child: Text('24K')),
+                      DropdownMenuItem(value: '22K', child: Text('22K')),
+                      DropdownMenuItem(value: '21K', child: Text('21K')),
+                      DropdownMenuItem(value: '18K', child: Text('18K')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => karatLabel = value);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: priceController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Buying price (Rs)',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: rateController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Selling rate (Rs per gram 24K)',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  MyDateSelectorWidget(dateController: dateController),
+                ],
+              ),
+            ),
+            actions: [
+              SizedBox(
+                width: 110,
+                child: ElevatedButton(
+                  onPressed: () {
+                    final typedWeight = double.tryParse(
+                      weightController.text.trim().replaceAll(',', ''),
+                    );
+                    if (typedWeight == null || typedWeight <= 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          backgroundColor: Colors.red,
+                          content: Text('Enter weight'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final grams = weightUnit == 'Tola'
+                        ? typedWeight * goldGramsPerTola
+                        : typedWeight;
+                    final karat = int.parse(karatLabel.replaceAll('K', ''));
+                    final pureGrams = grams * (karat / 24.0);
+                    final price =
+                        double.tryParse(
+                          priceController.text.trim().replaceAll(',', ''),
+                        ) ??
+                        0.0;
+                    final rate =
+                        double.tryParse(
+                          rateController.text.trim().replaceAll(',', ''),
+                        ) ??
+                        0.0;
+                    final typedDate = dateDialect.tryParse(
+                      dateController.text.trim(),
+                    );
+                    final date = dateDialect.format(
+                      typedDate ?? DateTime.now(),
+                    );
+
+                    homeBloc.add(
+                      editing
+                          ? UpdateGoldHolding(
+                              savingsId: storedText('id'),
+                              grams: grams,
+                              weightUnit: weightUnit == 'Tola' ? 'tola' : 'g',
+                              karat: karat,
+                              buyingRate24kPerGramPkr: pureGrams > 0
+                                  ? price / pureGrams
+                                  : 0.0,
+                              buyingPricePkr: price,
+                              sellingRate24kPerGramPkr: rate,
+                              date: date,
+                              rateFetchedAt: rate == storedRate ? null : '',
+                            )
+                          : CreateGoldHolding(
+                              grams: grams,
+                              weightUnit: weightUnit == 'Tola' ? 'tola' : 'g',
+                              karat: karat,
+                              buyingPricePkr: price,
+                              sellingRate24kPerGramPkr: rate,
+                              date: date,
+                            ),
+                    );
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: successGreen,
+                        content: Text(editing ? 'Gold saved' : 'Gold added'),
+                      ),
+                    );
+                    Navigator.pop(context);
+                  },
+                  child: Text(
+                    editing ? 'Save' : 'Add',
+                    style: TextStyle(color: primaryColor),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 110,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: TextStyle(color: primaryColor)),
+                ),
+              ),
+            ],
           );
         },
       );

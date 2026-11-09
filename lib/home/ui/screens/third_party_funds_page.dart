@@ -50,6 +50,14 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
     return sum;
   }
 
+  int _totalInvested(List<Map<String, dynamic>> people) {
+    int sum = 0;
+    for (final p in people) {
+      sum += _int(p['inInvestments']);
+    }
+    return sum;
+  }
+
   DateTime? _parseEntryDate(Map<String, dynamic> entry) {
     final date = _string(entry['date']);
     if (date.isEmpty) return null;
@@ -248,6 +256,7 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
       builder: (context, state) {
         final people = state.aggregatedThirdPartyPeople;
         final total = _totalHeld(people);
+        final investedTotal = _totalInvested(people);
         final ledger = List<Map<String, dynamic>>.from(state.thirdPartyLedger);
         final groupedByMonth = _groupLedgerByMonth(ledger);
         final monthKeys = groupedByMonth.keys.toList()
@@ -284,24 +293,51 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
                       children: [
-                        const Text(
-                          'Total Held',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Total Held',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              'Rs. $total',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: primaryColor,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Rs. $total',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: primaryColor,
+                        if (investedTotal != 0) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'In Investments',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                              Text(
+                                'Rs. $investedTotal',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -393,6 +429,8 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
                   ...people.map((p) {
                     final name = _string(p['name']);
                     final balance = _int(p['balance']);
+                    final inInvestments = _int(p['inInvestments']);
+                    final cashHeld = _int(p['cashHeld']);
                     return Dismissible(
                       key: ValueKey('third_party_person_$name'),
                       direction: DismissDirection.endToStart,
@@ -475,6 +513,17 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
                                       ),
                                     ],
                                   ),
+                                  if (inInvestments != 0) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Cash Rs. $cashHeld  ·  Investments Rs. $inInvestments',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.grey[700],
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 8),
                                 ],
                               ),
@@ -563,10 +612,16 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
                           ...entries.map((e) {
                             final type = _string(e['type']);
                             final amount = _int(e['amount']);
-                            final displayAmount = type == 'fund_in'
+                            final isMemo =
+                                type == 'invest' || type == 'redeem';
+                            final displayAmount = isMemo
+                                ? amount
+                                : type == 'fund_in'
                                 ? amount
                                 : -amount;
-                            final displayType = type == 'expense'
+                            final displayType = isMemo
+                                ? 'memo'
+                                : type == 'expense'
                                 ? 'expense'
                                 : 'account';
                             final person = _string(e['person']);
@@ -574,9 +629,15 @@ class _ThirdPartyFundsPageState extends State<ThirdPartyFundsPage> {
                                 ? 'Received - $person'
                                 : type == 'fund_out'
                                 ? 'Returned - $person'
+                                : type == 'invest'
+                                ? 'Invested - $person'
+                                : type == 'redeem'
+                                ? 'Redeemed - $person'
                                 : 'Expense - $person';
                             final subtitle = type == 'expense'
                                 ? _string(e['category'])
+                                : isMemo
+                                ? _string(e['fund'])
                                 : _string(
                                     e['title'],
                                     fallback: type == 'fund_out'
@@ -705,11 +766,13 @@ class _ThirdPartyPersonDetailPageState
 
   Future<bool> _confirmDeleteEntry(Map<String, dynamic> entry) async {
     final type = _string(entry['type']);
-    final title = type == 'fund_in'
-        ? _string(entry['title'], fallback: 'Received')
-        : type == 'fund_out'
-        ? _string(entry['title'], fallback: 'Returned')
-        : _string(entry['title'], fallback: 'Expense');
+    final title = switch (type) {
+      'fund_in' => _string(entry['title'], fallback: 'Received'),
+      'fund_out' => _string(entry['title'], fallback: 'Returned'),
+      'invest' => _string(entry['title'], fallback: 'Invested'),
+      'redeem' => _string(entry['title'], fallback: 'Redeemed'),
+      _ => _string(entry['title'], fallback: 'Expense'),
+    };
     return await showDialog<bool>(
           context: context,
           builder: (context) {
@@ -747,6 +810,11 @@ class _ThirdPartyPersonDetailPageState
       text: _string(entry['date']),
     );
     String selectedAccount = _string(entry['account'], fallback: 'Cash');
+    final isMemo = type == 'invest' || type == 'redeem';
+    final fundOptions = kInvestmentFundNames.toList()..sort();
+    String selectedFund = fundOptions.contains(_string(entry['fund']))
+        ? _string(entry['fund'])
+        : fundOptions.first;
     String selectedCategory = _string(entry['category']);
     final expenseOptions = List<Map<String, dynamic>>.from(state.allExpenses)
       ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
@@ -768,27 +836,49 @@ class _ThirdPartyPersonDetailPageState
                   children: [
                     const Divider(),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedAccount,
-                      decoration: const InputDecoration(
-                        hintText: 'Account',
-                        filled: true,
-                        fillColor: Colors.white,
+                    if (isMemo)
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedFund,
+                        decoration: const InputDecoration(
+                          hintText: 'Investment fund',
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        items: fundOptions.map((fund) {
+                          return DropdownMenuItem<String>(
+                            value: fund,
+                            child: Text(fund),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            selectedFund = value;
+                          });
+                        },
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedAccount,
+                        decoration: const InputDecoration(
+                          hintText: 'Account',
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        items: state.allAccounts.map((account) {
+                          final name = account['name']?.toString() ?? '';
+                          return DropdownMenuItem<String>(
+                            value: name,
+                            child: Text(name),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            selectedAccount = value;
+                          });
+                        },
                       ),
-                      items: state.allAccounts.map((account) {
-                        final name = account['name']?.toString() ?? '';
-                        return DropdownMenuItem<String>(
-                          value: name,
-                          child: Text(name),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() {
-                          selectedAccount = value;
-                        });
-                      },
-                    ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: amountController,
@@ -855,7 +945,11 @@ class _ThirdPartyPersonDetailPageState
                           int.tryParse(amountController.text.trim()) ?? 0;
                       final date = dateController.text.trim();
                       final title = titleController.text.trim();
-                      if (amount <= 0 || date.isEmpty || selectedAccount.isEmpty) {
+                      if (amount <= 0 ||
+                          date.isEmpty ||
+                          (isMemo
+                              ? selectedFund.isEmpty
+                              : selectedAccount.isEmpty)) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             backgroundColor: Colors.red,
@@ -882,18 +976,21 @@ class _ThirdPartyPersonDetailPageState
                             'type': type,
                             'amount': amount,
                             'title': title.isEmpty
-                                ? type == 'fund_in'
-                                    ? 'Received'
-                                    : type == 'fund_out'
-                                    ? 'Returned'
-                                    : ''
+                                ? switch (type) {
+                                    'fund_in' => 'Received',
+                                    'fund_out' => 'Returned',
+                                    'invest' => 'Invested',
+                                    'redeem' => 'Redeemed',
+                                    _ => '',
+                                  }
                                 : title,
                             'category': type == 'expense'
                                 ? selectedCategory
                                 : '',
                             'date': date,
                             'time': _string(entry['time']),
-                            'account': selectedAccount,
+                            'account': isMemo ? '' : selectedAccount,
+                            'fund': isMemo ? selectedFund : '',
                           },
                         ),
                       );
@@ -901,6 +998,164 @@ class _ThirdPartyPersonDetailPageState
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         const SnackBar(content: Text('Entry updated')),
                       );
+                    },
+                    child: const Text('Save'),
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showInvestFundsDialog() async {
+    final amountController = TextEditingController();
+    final titleController = TextEditingController();
+    final dateController = TextEditingController();
+    final fundOptions = kInvestmentFundNames.toList()..sort();
+    String selectedFund = fundOptions.first;
+    String selectedType = 'invest';
+
+    dateController.text = DateFormat('dd-MMMM-yyyy').format(DateTime.now());
+
+    await showDialog(
+      context: context,
+      barrierColor: const Color.fromARGB(220, 0, 0, 0),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              backgroundColor: primaryColor,
+              title: Text(
+                widget.person,
+                style: const TextStyle(color: Colors.white),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Invest'),
+                        selected: selectedType == 'invest',
+                        onSelected: (_) {
+                          setState(() => selectedType = 'invest');
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      ChoiceChip(
+                        label: const Text('Redeem'),
+                        selected: selectedType == 'redeem',
+                        onSelected: (_) {
+                          setState(() => selectedType = 'redeem');
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(
+                      hintText: 'Investment fund',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    initialValue: selectedFund,
+                    items: fundOptions.map((fund) {
+                      return DropdownMenuItem<String>(
+                        value: fund,
+                        child: Text(fund),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => selectedFund = value);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: 'Amount',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleController,
+                    decoration: const InputDecoration(
+                      hintText: 'Title (optional)',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: dateController,
+                    decoration: InputDecoration(
+                      hintText: 'Date (dd-MMMM-yyyy)',
+                      filled: true,
+                      fillColor: Colors.white,
+                      suffixIcon: IconButton(
+                        icon: Icon(Icons.calendar_month, color: primaryColor),
+                        onPressed: () async {
+                          final typed = DateFormat('dd-MMMM-yyyy').tryParse(
+                            dateController.text.trim(),
+                          );
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: typed ?? DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked == null) return;
+                          dateController.text = DateFormat(
+                            'dd-MMMM-yyyy',
+                          ).format(picked);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                SizedBox(
+                  width: 110,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final amount = int.tryParse(amountController.text) ?? 0;
+                      if (amount <= 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Colors.red,
+                            content: Text('Enter an amount'),
+                          ),
+                        );
+                        return;
+                      }
+                      homeBloc.add(
+                        MarkThirdPartyInvestmentEvent(
+                          person: widget.person,
+                          amount: amount,
+                          type: selectedType,
+                          fund: selectedFund,
+                          title: titleController.text,
+                          date: dateController.text,
+                        ),
+                      );
+                      Navigator.pop(context);
                     },
                     child: const Text('Save'),
                   ),
@@ -1171,6 +1426,8 @@ class _ThirdPartyPersonDetailPageState
         );
 
         final balance = _int(personSummary['balance']);
+        final inInvestments = _int(personSummary['inInvestments']);
+        final cashHeld = _int(personSummary['cashHeld']);
 
         final entries =
             state.thirdPartyLedger
@@ -1245,6 +1502,50 @@ class _ThirdPartyPersonDetailPageState
                             ),
                           ],
                         ),
+                        if (inInvestments != 0) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'In Accounts',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                              Text(
+                                'Rs. $cashHeld',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'In Investments',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                              Text(
+                                'Rs. $inInvestments',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 10),
                       ],
                     ),
@@ -1287,10 +1588,17 @@ class _ThirdPartyPersonDetailPageState
                 ),
                 const SizedBox(height: 14),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    SizedBox(
-                      width: 150,
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: entries.isEmpty
+                            ? null
+                            : _showInvestFundsDialog,
+                        child: const Text('Invest Funds'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: ElevatedButton(
                         onPressed: balance > 0
                             ? () => _showReturnFundsDialog(balance)
@@ -1380,25 +1688,37 @@ class _ThirdPartyPersonDetailPageState
                           ...monthEntries.map((e) {
                             final type = _string(e['type']);
                             final amount = _int(e['amount']);
-                            final displayAmount = type == 'fund_in'
+                            final isMemo =
+                                type == 'invest' || type == 'redeem';
+                            final displayAmount = isMemo
+                                ? amount
+                                : type == 'fund_in'
                                 ? amount
                                 : -amount;
-                            final displayType = type == 'expense'
+                            final displayType = isMemo
+                                ? 'memo'
+                                : type == 'expense'
                                 ? 'expense'
                                 : 'account';
                             final title = type == 'fund_in'
                                 ? _string(e['title'], fallback: 'Received')
                                 : type == 'fund_out'
                                 ? _string(e['title'], fallback: 'Returned')
+                                : type == 'invest'
+                                ? _string(e['title'], fallback: 'Invested')
+                                : type == 'redeem'
+                                ? _string(e['title'], fallback: 'Redeemed')
                                 : _string(e['title'], fallback: 'Expense');
                             final subtitle = type == 'expense'
                                 ? _string(e['category'])
+                                : isMemo
+                                ? _string(e['fund'])
                                 : type == 'fund_out'
                                 ? 'Return'
                                 : 'Fund';
                             return Dismissible(
                               key: ValueKey(
-                                '${_string(e['person'])}|${_string(e['type'])}|${_string(e['date'])}|${_string(e['time'])}|${_int(e['amount'])}|${_string(e['title'])}|${_string(e['category'])}',
+                                '${_string(e['person'])}|${_string(e['type'])}|${_string(e['date'])}|${_string(e['time'])}|${_int(e['amount'])}|${_string(e['title'])}|${_string(e['category'])}|${_string(e['fund'])}',
                               ),
                               direction: DismissDirection.horizontal,
                               confirmDismiss: (direction) async {

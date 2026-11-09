@@ -15,7 +15,6 @@ import '../ui/screens/expense_page.dart';
 import '../ui/screens/investments_new.dart';
 import '../ui/screens/savings_page.dart';
 import '../ui/screens/zakat_page.dart';
-import '../ui/screens/profile_page.dart';
 import '../ui/screens/statement_page.dart';
 import '../ui/screens/search_page.dart';
 import '../ui/screens/detailed_accounts_page.dart';
@@ -27,6 +26,18 @@ import 'dart:io';
 
 part 'home_event.dart';
 part 'home_state.dart';
+
+/// Funds that live on the Investments tab and are never transferable accounts.
+const Set<String> kInvestmentFundNames = {'Al Meezan', 'Pak Qatar'};
+
+/// Entrusted ledger rows that record where the owner's money is sitting rather
+/// than moving it: they never write an account row, so cash is untouched.
+const Set<String> kThirdPartyMemoTypes = {'invest', 'redeem'};
+
+/// Where the removed rows of a dated bulk delete are parked so the delete can
+/// be undone. [listKey] is 'accounts' or 'expenses'.
+String datedEntriesUndoKey(String date, String listKey) =>
+    'undo_delete_${date}_$listKey';
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
   HomeBloc() : super(HomeState()) {
@@ -46,6 +57,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // on<UpdateAccountEvent>(updateAccountEvent);
     on<RemoveAccountEvent>(removeAccountEvent);
     on<DeleteInvestmentAccount>(removeInvestmentEvent);
+    on<DeleteDatedEntriesEvent>(deleteDatedEntriesEvent);
+    on<RestoreDatedEntriesEvent>(restoreDatedEntriesEvent);
     on<UpdateInvestmentEvent>(updateInvestmentEvent);
     on<UpdateAccountTransactionEvent>(updateAccountTransactionEvent);
     on<ShowAccountsEvent>(showAccountsEvent);
@@ -71,6 +84,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<ShowSavingsAccounts>(showSavingsAccounts);
     on<CalculateSavingsBalance>(calculateSavingsBalance);
     on<ConvertHoldingToPkr>(_convertHoldingToPkr);
+    on<CreateGoldHolding>(_createGoldHolding);
+    on<UpdateGoldHolding>(_updateGoldHolding);
+    on<UpdateAllGoldRates>(_updateAllGoldRates);
     on<WithdrawFromSavings>(_withdrawFromSavings);
 
     // filtered list
@@ -127,6 +143,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<AddThirdPartyFundEvent>(addThirdPartyFundEvent);
     on<ReturnThirdPartyFundEvent>(returnThirdPartyFundEvent);
     on<AddThirdPartyExpenseEvent>(addThirdPartyExpenseEvent);
+    on<MarkThirdPartyInvestmentEvent>(markThirdPartyInvestmentEvent);
     on<RemoveThirdPartyLedgerEntryEvent>(removeThirdPartyLedgerEntryEvent);
     on<UpdateThirdPartyLedgerEntryEvent>(updateThirdPartyLedgerEntryEvent);
     on<RemoveThirdPartyPersonEvent>(removeThirdPartyPersonEvent);
@@ -230,6 +247,158 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     add(CalculateSavingsBalance());
   }
 
+  static double _goldPureGrams(double grams, int karat) =>
+      grams * (karat / 24.0);
+
+  Map<String, dynamic> _goldHoldingFields({
+    required double grams,
+    required String weightUnit,
+    required int karat,
+    required double buyingPricePkr,
+    required double sellingRate24kPerGramPkr,
+    required String date,
+  }) {
+    final pureGrams = _goldPureGrams(grams, karat);
+    final buyingRate = pureGrams > 0 ? buyingPricePkr / pureGrams : 0.0;
+    return {
+      'grams': grams,
+      'weightUnit': weightUnit,
+      'karat': karat,
+      'buyingPricePkr': buyingPricePkr,
+      'buyingRate24kPerGramPkr': buyingRate,
+      'goldRate24kPerGramPkr': sellingRate24kPerGramPkr,
+      'date': date,
+      'amount': sellingRate24kPerGramPkr > 0
+          ? (pureGrams * sellingRate24kPerGramPkr).round()
+          : buyingPricePkr.round(),
+    };
+  }
+
+  bool _goldInputValid(double grams, String weightUnit, int karat) {
+    if (grams <= 0) return false;
+    if (weightUnit != 'g' && weightUnit != 'tola') return false;
+    return karat > 0 && karat <= 24;
+  }
+
+  /// Gold is reachable with no holding yet: the first save creates the row.
+  Future<void> _createGoldHolding(
+    CreateGoldHolding event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    if (!_goldInputValid(event.grams, event.weightUnit, event.karat)) return;
+
+    final now = DateTime.now();
+    final account =
+        <String, dynamic>{
+          'id': now.microsecondsSinceEpoch.toString(),
+          'name': 'Gold',
+          'logo': 'assets/images/banks/gold.png',
+          'title': 'Gold',
+          'holdingType': 'gold',
+          'time': DateFormat('hh:mm a').format(now),
+        }..addAll(
+          _goldHoldingFields(
+            grams: event.grams,
+            weightUnit: event.weightUnit,
+            karat: event.karat,
+            buyingPricePkr: event.buyingPricePkr,
+            sellingRate24kPerGramPkr: event.sellingRate24kPerGramPkr,
+            date: event.date,
+          ),
+        );
+
+    final updated = List<Map<String, dynamic>>.from(state.savingsList)
+      ..add(account);
+    final unique = removeDuplicates(updated);
+
+    await storeList(unique, 'savings_key_${state.uuid}');
+    emit(state.copyWith(savingsList: unique));
+    add(CalculateSavingsBalance());
+  }
+
+  /// Rates are quoted for 24K, so the holding is scaled by its own purity.
+  /// Savings carries what the gold would fetch today, not what it cost.
+  Future<void> _updateGoldHolding(
+    UpdateGoldHolding event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    if (event.grams <= 0 || event.karat <= 0 || event.karat > 24) return;
+
+    final updated = List<Map<String, dynamic>>.from(state.savingsList);
+    final index = updated.indexWhere(
+      (item) => _mapString(item, 'id') == event.savingsId,
+    );
+    if (index == -1) return;
+
+    final item = Map<String, dynamic>.from(updated[index]);
+    if (_mapString(item, 'holdingType') != 'gold') return;
+
+    final grams = event.grams;
+    final karat = event.karat;
+    final weightUnit = event.weightUnit ?? _mapString(item, 'weightUnit');
+    final sellingRate = event.sellingRate24kPerGramPkr;
+    final buyingPrice =
+        event.buyingPricePkr ??
+        _mapNum(item, 'buyingPricePkr') ??
+        _goldPureGrams(grams, karat) * event.buyingRate24kPerGramPkr;
+
+    item.addAll(
+      _goldHoldingFields(
+        grams: grams,
+        weightUnit: weightUnit.isEmpty ? 'g' : weightUnit,
+        karat: karat,
+        buyingPricePkr: buyingPrice,
+        sellingRate24kPerGramPkr: sellingRate,
+        date: event.date ?? _mapString(item, 'date'),
+      ),
+    );
+
+    final rateFetchedAt =
+        event.rateFetchedAt ?? _mapString(item, 'goldRateFetchedAt');
+    if (rateFetchedAt.isEmpty) {
+      item.remove('goldRateFetchedAt');
+    } else {
+      item['goldRateFetchedAt'] = rateFetchedAt;
+    }
+
+    updated[index] = item;
+
+    await storeList(updated, 'savings_key_${state.uuid}');
+    emit(state.copyWith(savingsList: updated));
+    add(CalculateSavingsBalance());
+  }
+
+  Future<void> _updateAllGoldRates(
+    UpdateAllGoldRates event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty || event.rupeesPer24kGram <= 0) return;
+
+    final updated = List<Map<String, dynamic>>.from(state.savingsList);
+    var changed = false;
+    for (var index = 0; index < updated.length; index++) {
+      final item = updated[index];
+      if (_mapString(item, 'holdingType') != 'gold') continue;
+      final grams = _mapNum(item, 'grams') ?? 0.0;
+      final karat = _mapInt(item, 'karat');
+      if (grams <= 0 || karat <= 0) continue;
+
+      updated[index] = Map<String, dynamic>.from(item)
+        ..['goldRate24kPerGramPkr'] = event.rupeesPer24kGram
+        ..['goldRateFetchedAt'] = event.fetchedAt
+        ..['amount'] = (_goldPureGrams(grams, karat) * event.rupeesPer24kGram)
+            .round();
+      changed = true;
+    }
+    if (!changed) return;
+
+    await storeList(updated, 'savings_key_${state.uuid}');
+    emit(state.copyWith(savingsList: updated));
+    add(CalculateSavingsBalance());
+  }
+
   String _string(dynamic value, {String fallback = ''}) {
     if (value == null) return fallback;
     final s = value.toString();
@@ -255,9 +424,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     return _int(map[key], fallback: fallback);
   }
 
+  double? _mapNum(Map<String, dynamic> map, String key) {
+    final raw = map[key];
+    if (raw is num) return raw.toDouble();
+    return double.tryParse(raw?.toString() ?? '');
+  }
+
   bool _isInvestmentEntry(Map<String, dynamic> tx) {
-    final name = _mapString(tx, 'name');
-    return name == 'Al Meezan' || name == 'Pak Qatar';
+    return kInvestmentFundNames.contains(_mapString(tx, 'name'));
   }
 
   bool _isInvestmentProfitLossEntry(Map<String, dynamic> tx) {
@@ -339,6 +513,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       if (person.isEmpty || type.isEmpty || date.isEmpty || time.isEmpty) {
         continue;
       }
+      if (kThirdPartyMemoTypes.contains(type)) continue;
       final signedAmount = type == 'fund_in' ? amountRaw : -amountRaw.abs();
 
       final meta = _accountMetaForName(accountName);
@@ -845,6 +1020,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           filteredExpenseList: [],
           myAccounts: [],
           aggregatedAccountsList: [],
+          aggregatedHeldAccountsList: [],
           tempBalance: 0,
           salary: 0,
           aggregatedInvestmentList: [],
@@ -988,6 +1164,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     List<Map<String, dynamic>> aggregatedAccounts =
         aggregatedResults['firstList']!;
 
+    // Own + entrusted money per account, so cards and totals never disagree.
+    List<Map<String, dynamic>> aggregatedHeldAccounts =
+        (await aggregateAccountList(myAllAccounts))['firstList']!;
+
     List<Map<String, dynamic>> aggregatedExpenses = await aggregateList(
       expenseList,
     );
@@ -1031,6 +1211,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         filteredExpenseList: aggregatedExpenses,
         myAccounts: list,
         aggregatedAccountsList: aggregatedAccounts,
+        aggregatedHeldAccountsList: aggregatedHeldAccounts,
         tempBalance: balance,
         salary: salary,
         aggregatedInvestmentList: aggregatedInvestments,
@@ -1659,6 +1840,36 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         debugPrint('Correction v6: $outcome');
         emit(state.copyWith(status: outcomeStatus, message: outcome));
         await prefs.setBool(pakQatarKey, true);
+      }
+
+      // One-off: Mom's Rs. 16,000 is old money that already sits in the
+      // account balances, so the payable is booked without a cash row. The
+      // row carries no booking account, which is how the ledger marks an entry
+      // that never moved money, so deleting it later reverses nothing.
+      const String momPayableKey = 'correction_mom_payable_16000';
+      if (token.isNotEmpty && !(prefs.getBool(momPayableKey) ?? false)) {
+        final payableRows = await retrieveList('payable_key$token');
+        final alreadyBooked = payableRows.any(
+          (payable) =>
+              _mapString(payable, 'name').trim().toLowerCase() == 'mom' &&
+              _ledgerCategory(payable, 'payable') == 'payable',
+        );
+        if (!alreadyBooked) {
+          final now = DateTime.now();
+          payableRows.add({
+            'id': now.microsecondsSinceEpoch.toString(),
+            'name': 'Mom',
+            'amount': -16000,
+            'category': 'payable',
+            'date': DateFormat('dd-MMMM-yyyy').format(now),
+            'time': DateFormat('hh:mm a').format(now),
+          });
+          await storeList(payableRows, 'payable_key$token');
+          debugPrint(
+            'Correction: booked Rs. 16,000 payable to Mom, no cash row',
+          );
+        }
+        await prefs.setBool(momPayableKey, true);
       }
 
       // add(UpdateAllAccountsEvent());
@@ -2915,6 +3126,120 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
   }
 
+  List<Map<String, dynamic>> _rowsNotOnDate(
+    List<Map<String, dynamic>> rows,
+    String date,
+  ) => rows.where((row) => _mapString(row, 'date') != date).toList();
+
+  Future<void> deleteDatedEntriesEvent(
+    DeleteDatedEntriesEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final accountRows = await retrieveList('account_key${state.uuid}');
+    final expenseRows = await retrieveList('expense_key${state.uuid}');
+    final removedAccounts = accountRows
+        .where((row) => _mapString(row, 'date') == event.date)
+        .toList();
+    final removedExpenses = expenseRows
+        .where((row) => _mapString(row, 'date') == event.date)
+        .toList();
+
+    if (removedAccounts.isEmpty && removedExpenses.isEmpty) {
+      emit(
+        state.copyWith(
+          status: 'error',
+          message: 'No entry dated ${event.date}',
+        ),
+      );
+      return;
+    }
+
+    await prefs.setString(
+      datedEntriesUndoKey(event.date, 'accounts'),
+      jsonEncode(removedAccounts),
+    );
+    await prefs.setString(
+      datedEntriesUndoKey(event.date, 'expenses'),
+      jsonEncode(removedExpenses),
+    );
+    await storeList(
+      _rowsNotOnDate(accountRows, event.date),
+      'account_key${state.uuid}',
+    );
+    await storeList(
+      _rowsNotOnDate(expenseRows, event.date),
+      'expense_key${state.uuid}',
+    );
+
+    add(ShowAccountsEvent());
+    emit(
+      state.copyWith(
+        status: 'success',
+        message:
+            '${removedAccounts.length + removedExpenses.length} entries of '
+            '${event.date} removed',
+      ),
+    );
+  }
+
+  Future<void> restoreDatedEntriesEvent(
+    RestoreDatedEntriesEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final accountsJson = prefs.getString(
+      datedEntriesUndoKey(event.date, 'accounts'),
+    );
+    final expensesJson = prefs.getString(
+      datedEntriesUndoKey(event.date, 'expenses'),
+    );
+    if (accountsJson == null && expensesJson == null) {
+      emit(
+        state.copyWith(
+          status: 'error',
+          message: 'Nothing deleted on ${event.date} to restore',
+        ),
+      );
+      return;
+    }
+
+    List<Map<String, dynamic>> decode(String? encoded) {
+      if (encoded == null) return [];
+      return (jsonDecode(encoded) as List).cast<Map<String, dynamic>>();
+    }
+
+    final restoredAccounts = decode(accountsJson);
+    final restoredExpenses = decode(expensesJson);
+    final accountRows = await retrieveList('account_key${state.uuid}');
+    final expenseRows = await retrieveList('expense_key${state.uuid}');
+
+    await storeList([
+      ...accountRows,
+      ...restoredAccounts,
+    ], 'account_key${state.uuid}');
+    await storeList([
+      ...expenseRows,
+      ...restoredExpenses,
+    ], 'expense_key${state.uuid}');
+    await prefs.remove(datedEntriesUndoKey(event.date, 'accounts'));
+    await prefs.remove(datedEntriesUndoKey(event.date, 'expenses'));
+
+    add(ShowAccountsEvent());
+    emit(
+      state.copyWith(
+        status: 'success',
+        message:
+            '${restoredAccounts.length + restoredExpenses.length} entries of '
+            '${event.date} restored',
+      ),
+    );
+  }
+
   Future<void> removeInvestmentEvent(
     DeleteInvestmentAccount event,
     Emitter<HomeState> emit,
@@ -3739,7 +4064,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final updatedReceivables = List<Map<String, dynamic>>.from(
         state.accountsReceivable,
       );
-      _addOrMergeLedgerEntry(updatedReceivables, event.receivable, 'receivable');
+      _addOrMergeLedgerEntry(
+        updatedReceivables,
+        event.receivable,
+        'receivable',
+      );
       await storeList(updatedReceivables, 'receivable_key${state.uuid}');
       emit(state.copyWith(accountsReceivable: updatedReceivables));
       return;
@@ -3988,6 +4317,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           'received': 0,
           'spent': 0,
           'returned': 0,
+          'invested': 0,
+          'redeemed': 0,
           'balance': 0,
         };
       });
@@ -4001,7 +4332,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       } else if (type == 'fund_out') {
         existing['returned'] = (existing['returned'] as int) + amount;
         existing['balance'] = (existing['balance'] as int) - amount;
+      } else if (type == 'invest') {
+        existing['invested'] = (existing['invested'] as int) + amount;
+      } else if (type == 'redeem') {
+        existing['redeemed'] = (existing['redeemed'] as int) + amount;
       }
+    }
+
+    for (final person in byPerson.values) {
+      final inInvestments =
+          _mapInt(person, 'invested') - _mapInt(person, 'redeemed');
+      person['inInvestments'] = inInvestments;
+      person['cashHeld'] = _mapInt(person, 'balance') - inInvestments;
     }
 
     final list = byPerson.values.toList();
@@ -4242,6 +4584,52 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     add(ShowAccountsEvent());
   }
 
+  /// Records entrusted money as sitting in an investment fund instead of in
+  /// hand. It writes no account row: the cash already moved through the normal
+  /// investment entries, so this only re-labels where the owner's money is.
+  FutureOr<void> markThirdPartyInvestmentEvent(
+    MarkThirdPartyInvestmentEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final person = event.person.trim();
+    final fund = event.fund.trim();
+    if (person.isEmpty || fund.isEmpty || event.amount <= 0) return;
+    if (!kThirdPartyMemoTypes.contains(event.type)) return;
+
+    final DateTime currentDateTime = DateTime.now();
+    final String date = (event.date != null && event.date!.trim().isNotEmpty)
+        ? event.date!.trim()
+        : DateFormat('dd-MMMM-yyyy').format(currentDateTime);
+    final String time = DateFormat('hh:mm a').format(currentDateTime);
+
+    final entry = {
+      'person': person,
+      'type': event.type,
+      'amount': event.amount,
+      'title': event.title.trim().isEmpty
+          ? (event.type == 'invest' ? 'Invested' : 'Redeemed')
+          : event.title.trim(),
+      'category': '',
+      'date': date,
+      'time': time,
+      'account': '',
+      'fund': fund,
+    };
+
+    final updatedRaw = List<Map<String, dynamic>>.from(state.thirdPartyLedger)
+      ..add(entry);
+    final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
+    await storeList(updated, 'third_party_ledger_key_${state.uuid}');
+    final aggregated = _aggregateThirdPartyPeople(updated);
+    emit(
+      state.copyWith(
+        thirdPartyLedger: updated,
+        aggregatedThirdPartyPeople: aggregated,
+      ),
+    );
+  }
+
   FutureOr<void> removeThirdPartyLedgerEntryEvent(
     RemoveThirdPartyLedgerEntryEvent event,
     Emitter<HomeState> emit,
@@ -4256,7 +4644,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             _mapString(e, 'date') == _mapString(event.entry, 'date') &&
             _mapString(e, 'time') == _mapString(event.entry, 'time') &&
             _mapString(e, 'title') == _mapString(event.entry, 'title') &&
-            _mapString(e, 'category') == _mapString(event.entry, 'category'),
+            _mapString(e, 'category') == _mapString(event.entry, 'category') &&
+            _mapString(e, 'fund') == _mapString(event.entry, 'fund'),
       );
     final updated = _recalculateThirdPartyLedgerBalances(updatedRaw);
     await storeList(updated, 'third_party_ledger_key_${state.uuid}');
@@ -4282,7 +4671,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         _mapString(left, 'time') == _mapString(right, 'time') &&
         _mapString(left, 'title') == _mapString(right, 'title') &&
         _mapString(left, 'category') == _mapString(right, 'category') &&
-        _mapString(left, 'account') == _mapString(right, 'account');
+        _mapString(left, 'account') == _mapString(right, 'account') &&
+        _mapString(left, 'fund') == _mapString(right, 'fund');
   }
 
   FutureOr<void> updateThirdPartyLedgerEntryEvent(

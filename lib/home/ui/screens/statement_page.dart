@@ -36,7 +36,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
     'September',
     'October',
     'November',
-    'December'
+    'December',
   ];
 
   int selectedYear = DateTime.now().year;
@@ -53,10 +53,16 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
     availableYears = List.generate(11, (i) => now.year - 10 + i);
 
     final currentDateTime = DateTime.now();
-    DateTime firstDayOfMonth =
-        DateTime(currentDateTime.year, currentDateTime.month, 1);
-    DateTime lastDayOfMonth =
-        DateTime(currentDateTime.year, currentDateTime.month + 1, 0);
+    DateTime firstDayOfMonth = DateTime(
+      currentDateTime.year,
+      currentDateTime.month,
+      1,
+    );
+    DateTime lastDayOfMonth = DateTime(
+      currentDateTime.year,
+      currentDateTime.month + 1,
+      0,
+    );
 
     String formattedStartDate = dateFormat.format(firstDayOfMonth);
     String formattedEndDate = dateFormat.format(lastDayOfMonth);
@@ -113,7 +119,9 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 10),
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -161,20 +169,22 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                               ),
                             ),
                             DropdownButton<String>(
-                              value: state.filterSelectedOption.isNotEmpty &&
+                              value:
+                                  state.filterSelectedOption.isNotEmpty &&
                                       [
                                         "daily",
                                         "weekly",
                                         "monthly",
                                         "yearly",
-                                        "custom"
+                                        "custom",
                                       ].contains(state.filterSelectedOption)
                                   ? state.filterSelectedOption
                                   : "monthly",
                               onChanged: (String? newValue) {
                                 if (newValue == null) return;
-                                homeBloc.add(OnChangeFilterOption(
-                                    filterOption: newValue));
+                                homeBloc.add(
+                                  OnChangeFilterOption(filterOption: newValue),
+                                );
 
                                 // Show month or year picker if those options are selected
                                 if (newValue == "monthly") {
@@ -185,16 +195,25 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                               },
                               items: const [
                                 DropdownMenuItem(
-                                    value: "daily", child: Text("Today")),
+                                  value: "daily",
+                                  child: Text("Today"),
+                                ),
                                 DropdownMenuItem(
-                                    value: "weekly", child: Text("This Week")),
+                                  value: "weekly",
+                                  child: Text("This Week"),
+                                ),
                                 DropdownMenuItem(
-                                    value: "monthly", child: Text("Month")),
+                                  value: "monthly",
+                                  child: Text("Month"),
+                                ),
                                 DropdownMenuItem(
-                                    value: "yearly", child: Text("Year")),
+                                  value: "yearly",
+                                  child: Text("Year"),
+                                ),
                                 DropdownMenuItem(
-                                    value: "custom",
-                                    child: Text("Custom Range")),
+                                  value: "custom",
+                                  child: Text("Custom Range"),
+                                ),
                               ],
                             ),
                           ],
@@ -262,21 +281,27 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                                     );
 
                                     if (picked != null) {
-                                      final formatted =
-                                          dateFormat.format(picked);
+                                      final formatted = dateFormat.format(
+                                        picked,
+                                      );
                                       startDateController.text = formatted;
 
                                       // Make sure we're in custom filter mode
                                       if (state.filterSelectedOption !=
                                           'custom') {
                                         homeBloc.add(
-                                            OnChangedFilterSelectedOption(
-                                                filterOption: 'custom'));
+                                          OnChangedFilterSelectedOption(
+                                            filterOption: 'custom',
+                                          ),
+                                        );
                                       }
 
                                       // Update the start date
-                                      homeBloc.add(OnChangedFilterStartDate(
-                                          startDate: formatted));
+                                      homeBloc.add(
+                                        OnChangedFilterStartDate(
+                                          startDate: formatted,
+                                        ),
+                                      );
                                     }
                                   },
                                   inputTitle: 'From',
@@ -288,20 +313,23 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                                   controller: endDateController,
                                   onPressed: () async {
                                     if (state.startDate.isEmpty) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
                                           backgroundColor: errorRed,
                                           content: const Text(
-                                              "Enter start Date First"),
+                                            "Enter start Date First",
+                                          ),
                                         ),
                                       );
                                       return;
                                     }
 
                                     // Allow selection of any date after the start date up to 2030
-                                    final DateTime startDate =
-                                        dateFormat.parse(state.startDate);
+                                    final DateTime startDate = dateFormat.parse(
+                                      state.startDate,
+                                    );
                                     DateTime? picked = await showDatePicker(
                                       context: context,
                                       initialDate: state.endDate.isNotEmpty
@@ -312,21 +340,27 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                                     );
 
                                     if (picked != null) {
-                                      final formatted =
-                                          dateFormat.format(picked);
+                                      final formatted = dateFormat.format(
+                                        picked,
+                                      );
                                       endDateController.text = formatted;
 
                                       // Make sure we're in custom filter mode
                                       if (state.filterSelectedOption !=
                                           'custom') {
                                         homeBloc.add(
-                                            OnChangedFilterSelectedOption(
-                                                filterOption: 'custom'));
+                                          OnChangedFilterSelectedOption(
+                                            filterOption: 'custom',
+                                          ),
+                                        );
                                       }
 
                                       // Update the end date which will trigger the filtering
-                                      homeBloc.add(OnChangedFilterEndDate(
-                                          endDate: formatted));
+                                      homeBloc.add(
+                                        OnChangedFilterEndDate(
+                                          endDate: formatted,
+                                        ),
+                                      );
                                     }
                                   },
                                   inputTitle: 'To',
@@ -340,9 +374,11 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(8.0),
-                              child: Text(state.type.isEmpty
-                                  ? 'Filter Transactions'
-                                  : state.type),
+                              child: Text(
+                                state.type.isEmpty
+                                    ? 'Filter Transactions'
+                                    : state.type,
+                              ),
                             ),
                             IconButton(
                               onPressed: () {
@@ -362,8 +398,10 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                                               onTap: () {
                                                 // Use the fixed event
                                                 homeBloc.add(
-                                                    OnChangedFilterTypeFixed(
-                                                        type: type[index]));
+                                                  OnChangedFilterTypeFixed(
+                                                    type: type[index],
+                                                  ),
+                                                );
                                                 Navigator.pop(context);
                                               },
                                             );
@@ -387,9 +425,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                 if (state.isLoading)
                   Container(
                     color: Colors.black.withValues(alpha: 0.3),
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: const Center(child: CircularProgressIndicator()),
                   ),
               ],
             ),
@@ -447,7 +483,9 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected ? primaryColor : Colors.grey[200],
                           borderRadius: BorderRadius.circular(16),
@@ -587,8 +625,10 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
     final totalPages = (totalItems / state.itemsPerPage).ceil();
 
     // Ensure currentPage is within valid range
-    final safeCurrentPage =
-        state.currentPage.clamp(0, totalPages > 0 ? totalPages - 1 : 0);
+    final safeCurrentPage = state.currentPage.clamp(
+      0,
+      totalPages > 0 ? totalPages - 1 : 0,
+    );
 
     // Calculate start and end indices safely
     final startIndex = safeCurrentPage * state.itemsPerPage;
@@ -613,7 +653,8 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
             currentDate = transaction['date'];
 
             // Determine if it's an expense or income
-            bool isExpense = (transaction['type'] == 'expense' ||
+            bool isExpense =
+                (transaction['type'] == 'expense' ||
                 (transaction['amount'] < 0 &&
                     transaction['type'] == 'account'));
             int amount = transaction['amount'].abs();
@@ -632,11 +673,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              Icons.calendar_today,
-                              size: 20,
-                              color: white,
-                            ),
+                            Icon(Icons.calendar_today, size: 20, color: white),
                             const SizedBox(width: 10),
                             Text(
                               transaction['date'],

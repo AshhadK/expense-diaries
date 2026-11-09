@@ -39,7 +39,10 @@ class ImportData {
     if (dataRows.isNotEmpty) {
       // Import the list to the corresponding sheet.
       sheet.importData(
-          dataRows, 1, 1); // Import data to the first row and column
+        dataRows,
+        1,
+        1,
+      ); // Import data to the first row and column
     }
 
     // Save and launch the excel.
@@ -76,18 +79,20 @@ class ImportData {
   }
 
   Future<List<_MonthlyStatements>> _getReadings(
-      List<Map<String, dynamic>> list) async {
+    List<Map<String, dynamic>> list,
+  ) async {
     List<_MonthlyStatements> readings = [];
     try {
       for (var item in list) {
         _MonthlyStatements reading = _MonthlyStatements(
-            item['date'],
-            item['time'],
-            item['name'],
-            item['title'],
-            item['amount'],
-            item['balance'],
-            item['type']);
+          item['date'],
+          item['time'],
+          item['name'],
+          item['title'],
+          item['amount'],
+          item['balance'],
+          item['type'],
+        );
         readings.add(reading);
       }
     } catch (e) {
@@ -97,19 +102,23 @@ class ImportData {
   }
 
   Future<List<ExcelDataRow>> _buildDataRows(
-      List<_MonthlyStatements> readings) async {
+    List<_MonthlyStatements> readings,
+  ) async {
     return readings.map<ExcelDataRow>((_MonthlyStatements dataRow) {
-      return ExcelDataRow(cells: <ExcelDataCell>[
-        ExcelDataCell(columnHeader: 'Date', value: dataRow.date),
-        ExcelDataCell(columnHeader: 'Time', value: dataRow.time),
-        ExcelDataCell(columnHeader: 'Name', value: dataRow.name),
-        ExcelDataCell(columnHeader: 'Title', value: dataRow.title),
-        ExcelDataCell(columnHeader: 'Amount', value: dataRow.amount),
-        ExcelDataCell(
+      return ExcelDataRow(
+        cells: <ExcelDataCell>[
+          ExcelDataCell(columnHeader: 'Date', value: dataRow.date),
+          ExcelDataCell(columnHeader: 'Time', value: dataRow.time),
+          ExcelDataCell(columnHeader: 'Name', value: dataRow.name),
+          ExcelDataCell(columnHeader: 'Title', value: dataRow.title),
+          ExcelDataCell(columnHeader: 'Amount', value: dataRow.amount),
+          ExcelDataCell(
             columnHeader: dataRow.type == 'expense' ? 'Expense' : 'Balance',
-            value: dataRow.balance),
-        ExcelDataCell(columnHeader: 'Type', value: dataRow.type),
-      ]);
+            value: dataRow.balance,
+          ),
+          ExcelDataCell(columnHeader: 'Type', value: dataRow.type),
+        ],
+      );
     }).toList();
   }
 }

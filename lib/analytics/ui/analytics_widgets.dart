@@ -26,11 +26,7 @@ class SectionCard extends StatelessWidget {
         color: white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
         ],
       ),
       child: Padding(
@@ -307,10 +303,7 @@ class OverviewCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Savings rate = net savings / income',
-            style: TextStyle(
-              fontSize: 10,
-              color: white.withValues(alpha: 0.7),
-            ),
+            style: TextStyle(fontSize: 10, color: white.withValues(alpha: 0.7)),
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -380,11 +373,7 @@ class _PositionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 17,
-            color: isLiability ? errorRed : successGreen,
-          ),
+          Icon(icon, size: 17, color: isLiability ? errorRed : successGreen),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -609,10 +598,7 @@ class HistoryMonthRow extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: rate == null
                       ? Colors.black12
@@ -691,10 +677,7 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 9, color: Colors.black38),
-        ),
+        Text(label, style: TextStyle(fontSize: 9, color: Colors.black38)),
         Text(
           value,
           style: TextStyle(
@@ -875,10 +858,7 @@ class MonthDetailCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         c.name,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.black87,
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.black87),
                       ),
                     ),
                     Text(
@@ -960,10 +940,7 @@ class InfoBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(
-                fontSize: 11,
-                color: Color(0xFF7B5E12),
-              ),
+              style: TextStyle(fontSize: 11, color: Color(0xFF7B5E12)),
             ),
           ),
         ],

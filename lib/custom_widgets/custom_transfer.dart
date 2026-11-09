@@ -28,6 +28,16 @@ class _TransferWidgetState extends State<TransferWidget> {
     {'name': 'Pak Qatar', 'logo': 'assets/images/banks/pakqatar.png'},
   ];
 
+  Map<String, dynamic> _accountByLogo(
+    List<Map<String, dynamic>> list,
+    String logo,
+  ) {
+    return list.firstWhere(
+      (a) => (a['logo']?.toString() ?? '') == logo,
+      orElse: () => {},
+    );
+  }
+
   Map<String, dynamic> _investmentSecondAccount(
     HomeState state,
     String selectedLogo,
@@ -89,20 +99,20 @@ class _TransferWidgetState extends State<TransferWidget> {
         );
       }
 
-      if (widget.homeBloc.state.aggregatedAccountsList.isNotEmpty) {
+      if (widget.homeBloc.state.aggregatedHeldAccountsList.isNotEmpty) {
         widget.homeBloc.add(
           OnChangedTransferSecondAccount(
             secondAccount:
-                widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
           ),
         );
       }
     } else if (widget.transferType == 'account_to_payable') {
-      if (widget.homeBloc.state.aggregatedAccountsList.isNotEmpty) {
+      if (widget.homeBloc.state.aggregatedHeldAccountsList.isNotEmpty) {
         widget.homeBloc.add(
           OnChangedTransferFirstAccount(
             firstAccount:
-                widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
           ),
         );
       }
@@ -115,36 +125,36 @@ class _TransferWidgetState extends State<TransferWidget> {
         );
       }
     } else if (widget.transferType == 'transfer') {
-      if (widget.homeBloc.state.aggregatedAccountsList.isNotEmpty) {
+      if (widget.homeBloc.state.aggregatedHeldAccountsList.isNotEmpty) {
         widget.homeBloc.add(
           OnChangedTransferFirstAccount(
             firstAccount:
-                widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
           ),
         );
 
-        if (widget.homeBloc.state.aggregatedAccountsList.length > 1) {
+        if (widget.homeBloc.state.aggregatedHeldAccountsList.length > 1) {
           widget.homeBloc.add(
             OnChangedTransferSecondAccount(
               secondAccount:
-                  widget.homeBloc.state.aggregatedAccountsList[1]['logo'],
+                  widget.homeBloc.state.aggregatedHeldAccountsList[1]['logo'],
             ),
           );
         } else {
           widget.homeBloc.add(
             OnChangedTransferSecondAccount(
               secondAccount:
-                  widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                  widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
             ),
           );
         }
       }
     } else if (widget.transferType == 'investment_transfer') {
-      if (widget.homeBloc.state.aggregatedAccountsList.isNotEmpty) {
+      if (widget.homeBloc.state.aggregatedHeldAccountsList.isNotEmpty) {
         widget.homeBloc.add(
           OnChangedTransferFirstAccount(
             firstAccount:
-                widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
           ),
         );
       }
@@ -164,11 +174,11 @@ class _TransferWidgetState extends State<TransferWidget> {
           ),
         );
       }
-      if (widget.homeBloc.state.aggregatedAccountsList.isNotEmpty) {
+      if (widget.homeBloc.state.aggregatedHeldAccountsList.isNotEmpty) {
         widget.homeBloc.add(
           OnChangedTransferSecondAccount(
             secondAccount:
-                widget.homeBloc.state.aggregatedAccountsList[0]['logo'],
+                widget.homeBloc.state.aggregatedHeldAccountsList[0]['logo'],
           ),
         );
       }
@@ -226,9 +236,9 @@ class _TransferWidgetState extends State<TransferWidget> {
                 firstList = state.accountsReceivable;
               } else if (widget.transferType == 'account_to_payable') {
                 // For account to payable, first list is the accounts
-                firstList = List.from(state.aggregatedAccountsList);
+                firstList = List.from(state.aggregatedHeldAccountsList);
               } else {
-                firstList = List.from(state.aggregatedAccountsList);
+                firstList = List.from(state.aggregatedHeldAccountsList);
               }
 
               if (widget.transferType == 'investment_transfer') {
@@ -261,12 +271,12 @@ class _TransferWidgetState extends State<TransferWidget> {
                 }).toList();
               } else if (widget.transferType == 'receivable_to_account') {
                 // For receivable to account, second list is the accounts
-                secondList = List.from(state.aggregatedAccountsList);
+                secondList = state.transferAccountOptions;
               } else if (widget.transferType == 'account_to_payable') {
                 // For account to payable, second list is the payables
                 secondList = state.accountsPayable;
               } else {
-                secondList = state.aggregatedAccountsList + state.allAccounts;
+                secondList = state.transferAccountOptions;
               }
 
               // For AR/AP transfers, use a different layout
@@ -370,7 +380,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                             );
                             return;
                           }
-                          final account = state.aggregatedAccountsList
+                          final account = state.aggregatedHeldAccountsList
                               .firstWhere(
                                 (account) =>
                                     account['logo'] ==
@@ -392,7 +402,9 @@ class _TransferWidgetState extends State<TransferWidget> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 backgroundColor: errorRed,
-                                content: Text("You don't have $accountName"),
+                                content: Text(
+                                  "Nothing to move out of $accountName",
+                                ),
                               ),
                             );
                             return;
@@ -455,7 +467,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                       } else if (widget.transferType !=
                           "withdraw_investments") {
                         final firstSelectedAccount = state
-                            .aggregatedAccountsList
+                            .aggregatedHeldAccountsList
                             .firstWhere(
                               (account) =>
                                   account['logo'] == state.firstSelectedAccount,
@@ -509,7 +521,9 @@ class _TransferWidgetState extends State<TransferWidget> {
                   ),
                   hintText: 'Amount',
                 ),
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                ),
               );
             },
           ),
@@ -548,7 +562,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                         final int? parsedAmount = int.tryParse(
                           amountController.text.trim(),
                         );
-                        if (parsedAmount == null || parsedAmount <= 0) {
+                        if (parsedAmount == null || parsedAmount == 0) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               backgroundColor: errorRed,
@@ -569,7 +583,8 @@ class _TransferWidgetState extends State<TransferWidget> {
                                 orElse: () => {},
                               );
 
-                          final selectedAccount = state.aggregatedAccountsList
+                          final selectedAccount = state
+                              .aggregatedHeldAccountsList
                               .firstWhere(
                                 (account) =>
                                     account['logo'] ==
@@ -621,7 +636,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                         } else if (widget.transferType ==
                             'account_to_payable') {
                           // Process account to payable transfer
-                          final account = state.aggregatedAccountsList
+                          final account = state.aggregatedHeldAccountsList
                               .firstWhere(
                                 (account) =>
                                     account['logo'] ==
@@ -692,19 +707,27 @@ class _TransferWidgetState extends State<TransferWidget> {
                           // Original transfer logic
                           final firstSelectedAccount =
                               widget.transferType != "withdraw_investments"
-                              ? state.aggregatedAccountsList.firstWhere(
-                                  (account) =>
-                                      account['logo'] ==
-                                      state.firstSelectedAccount,
+                              ? _accountByLogo(
+                                  state.aggregatedHeldAccountsList,
+                                  state.firstSelectedAccount,
                                 )
-                              : state.aggregatedInvestmentList.firstWhere(
-                                  (account) =>
-                                      account['logo'] ==
-                                      state.firstSelectedAccount,
+                              : _accountByLogo(
+                                  state.aggregatedInvestmentList,
+                                  state.firstSelectedAccount,
                                 );
+                          if (firstSelectedAccount.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: errorRed,
+                                content: const Text(
+                                  "Nothing to move out of the selected account",
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           final List<Map<String, dynamic>>
-                          combinedSelectedList =
-                              state.aggregatedAccountsList + state.allAccounts;
+                          combinedSelectedList = state.transferAccountOptions;
                           final secondSelectedAccount =
                               widget.transferType == 'investment_transfer'
                               ? _investmentSecondAccount(
@@ -729,19 +752,7 @@ class _TransferWidgetState extends State<TransferWidget> {
                             return;
                           }
 
-                          if (firstSelectedAccount["amount"] <
-                              controllerValue) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: errorRed,
-                                content: Text(
-                                  "You don't have $controllerValue in your ${firstSelectedAccount["name"]} balace = ${firstSelectedAccount["amount"]}",
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-
+                          // Negative balances are allowed on purpose.
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               backgroundColor: successGreen,

@@ -177,7 +177,9 @@ class AnalyticsBloc extends Bloc<AnalyticsEvent, AnalyticsState> {
       state.copyWith(
         selectedMonthKey: monthKey,
         overview: PeriodStats(
-          label: DateFormat('MMMM yyyy').format(DateTime(stats.year, stats.month)),
+          label: DateFormat(
+            'MMMM yyyy',
+          ).format(DateTime(stats.year, stats.month)),
           income: stats.income,
           expenses: stats.expenses,
           investments: stats.investments,
@@ -196,10 +198,7 @@ class AnalyticsBloc extends Bloc<AnalyticsEvent, AnalyticsState> {
     final endOfMonth = DateTime(now.year, now.month + 1, 0, 23, 59, 59, 999);
     switch (filter) {
       case AnalyticsFilter.thisMonth:
-        return (
-          start: DateTime(now.year, now.month, 1),
-          end: endOfMonth,
-        );
+        return (start: DateTime(now.year, now.month, 1), end: endOfMonth);
       case AnalyticsFilter.lastMonth:
         final lastMonth = DateTime(now.year, now.month - 1, 1);
         return (
@@ -207,16 +206,17 @@ class AnalyticsBloc extends Bloc<AnalyticsEvent, AnalyticsState> {
           end: DateTime(now.year, now.month, 0, 23, 59, 59, 999),
         );
       case AnalyticsFilter.last3Months:
-        return (
-          start: DateTime(now.year, now.month - 2, 1),
-          end: endOfMonth,
-        );
+        return (start: DateTime(now.year, now.month - 2, 1), end: endOfMonth);
       case AnalyticsFilter.thisYear:
         return (start: DateTime(now.year, 1, 1), end: endOfMonth);
       case AnalyticsFilter.allTime:
         final first = data.allTime.firstTransactionDate;
         return (
-          start: DateTime(first?.year ?? now.year, first?.month ?? now.month, 1),
+          start: DateTime(
+            first?.year ?? now.year,
+            first?.month ?? now.month,
+            1,
+          ),
           end: endOfMonth,
         );
     }
@@ -224,7 +224,9 @@ class AnalyticsBloc extends Bloc<AnalyticsEvent, AnalyticsState> {
 
   bool _monthWithin(MonthStats m, ({DateTime start, DateTime end}) range) {
     final monthStart = DateTime(m.year, m.month, 1);
-    return !monthStart.isBefore(DateTime(range.start.year, range.start.month, 1)) &&
+    return !monthStart.isBefore(
+          DateTime(range.start.year, range.start.month, 1),
+        ) &&
         !monthStart.isAfter(DateTime(range.end.year, range.end.month, 1));
   }
 

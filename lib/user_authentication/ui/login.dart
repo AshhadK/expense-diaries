@@ -220,8 +220,7 @@ class _UserAuthState extends State<Login> {
                                       ),
                                       MyButton(
                                         userAuthBloc: userAuthBloc,
-                                        controllerPassword:
-                                            _controllerPassword,
+                                        controllerPassword: _controllerPassword,
                                         controllerEmail: _controllerEmail,
                                       ),
                                     ],

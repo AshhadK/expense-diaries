@@ -10,9 +10,8 @@ void main() {
   final now = DateTime.now();
   final dateFormat = DateFormat('dd-MMMM-yyyy');
 
-  String thisMonth(int day, {int monthOffset = 0}) => dateFormat.format(
-        DateTime(now.year, now.month + monthOffset, day),
-      );
+  String thisMonth(int day, {int monthOffset = 0}) =>
+      dateFormat.format(DateTime(now.year, now.month + monthOffset, day));
 
   Map<String, dynamic> tx(
     String name,
@@ -22,27 +21,23 @@ void main() {
     required String date,
     required String time,
   }) => {
-        'name': name,
-        'logo': 'assets/images/banks/cash.png',
-        'title': title,
-        'amount': amount,
-        if (category != null) 'category': category,
-        'date': date,
-        'time': time,
-      };
+    'name': name,
+    'logo': 'assets/images/banks/cash.png',
+    'title': title,
+    'amount': amount,
+    if (category != null) 'category': category,
+    'date': date,
+    'time': time,
+  };
 
-  Map<String, dynamic> expense(
-    String name,
-    int amount,
-    String date,
-  ) => {
-        'name': name,
-        'title': name,
-        'amount': amount,
-        'account': 'Cash',
-        'date': date,
-        'time': '02:00 PM',
-      };
+  Map<String, dynamic> expense(String name, int amount, String date) => {
+    'name': name,
+    'title': name,
+    'amount': amount,
+    'account': 'Cash',
+    'date': date,
+    'time': '02:00 PM',
+  };
 
   Future<void> seedPreferences(
     List<Map<String, dynamic>> accounts,
@@ -73,12 +68,28 @@ void main() {
 
   final accounts = <Map<String, dynamic>>[
     tx('Cash', 10000, 'Salary Cr', date: thisMonth(1), time: '09:00 AM'),
-    tx('Cash', -2000, 'Transfer to Al Meezan',
-        date: thisMonth(5), time: '10:00 AM'),
-    tx('Al Meezan', 2000, 'Received from Cash',
-        category: 'investment', date: thisMonth(5), time: '10:00 AM'),
-    tx('Cash', 5000, 'Salary Cr',
-        date: thisMonth(3, monthOffset: -1), time: '09:00 AM'),
+    tx(
+      'Cash',
+      -2000,
+      'Transfer to Al Meezan',
+      date: thisMonth(5),
+      time: '10:00 AM',
+    ),
+    tx(
+      'Al Meezan',
+      2000,
+      'Received from Cash',
+      category: 'investment',
+      date: thisMonth(5),
+      time: '10:00 AM',
+    ),
+    tx(
+      'Cash',
+      5000,
+      'Salary Cr',
+      date: thisMonth(3, monthOffset: -1),
+      time: '09:00 AM',
+    ),
   ];
 
   final expenses = <Map<String, dynamic>>[
@@ -86,8 +97,9 @@ void main() {
   ];
 
   group('AnalyticsPage', () {
-    testWidgets('shows the monthly overview from real transactions',
-        (tester) async {
+    testWidgets('shows the monthly overview from real transactions', (
+      tester,
+    ) async {
       await seedPreferences(accounts, expenses);
       await pumpPage(tester);
 
@@ -102,8 +114,9 @@ void main() {
       expect(find.text('Rs 2,000'), findsAtLeastNWidgets(2));
     });
 
-    testWidgets('shows the current financial position and net worth',
-        (tester) async {
+    testWidgets('shows the current financial position and net worth', (
+      tester,
+    ) async {
       await seedPreferences(accounts, expenses);
       await pumpPage(tester);
 
@@ -112,8 +125,7 @@ void main() {
       // 8,000 cash + 2,000 savings; the transfer cancels out.
       expect(find.text('Rs 10,000'), findsAtLeastNWidgets(2));
       expect(find.text('Cash & bank balances'), findsOneWidget);
-      expect(find.text('Investments (Al Meezan + Pak Qatar)'),
-          findsOneWidget);
+      expect(find.text('Investments (Al Meezan + Pak Qatar)'), findsOneWidget);
     });
 
     testWidgets('date filters rescope the overview', (tester) async {
@@ -136,16 +148,18 @@ void main() {
       expect(find.text('Rs 15,000'), findsOneWidget);
     });
 
-    testWidgets('selecting a month shows its detailed breakdown',
-        (tester) async {
+    testWidgets('selecting a month shows its detailed breakdown', (
+      tester,
+    ) async {
       await seedPreferences(accounts, expenses);
       await pumpPage(tester);
 
       await tester.tap(find.text('Last 3 Months'));
       await tester.pumpAndSettle();
 
-      final monthLabel =
-          DateFormat('MMMM yyyy').format(DateTime(now.year, now.month));
+      final monthLabel = DateFormat(
+        'MMMM yyyy',
+      ).format(DateTime(now.year, now.month));
       // The history section lives below the fold of the scrolling page.
       await tester.dragUntilVisible(
         find.text(monthLabel),
@@ -182,8 +196,7 @@ void main() {
       expect(find.text('MONTH BREAKDOWN'), findsNothing);
     });
 
-    testWidgets('shows an empty state when there is no data',
-        (tester) async {
+    testWidgets('shows an empty state when there is no data', (tester) async {
       await seedPreferences([], []);
       await pumpPage(tester);
 

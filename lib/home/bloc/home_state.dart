@@ -42,6 +42,10 @@ class HomeState {
   final List<Map<String, dynamic>> newExpenseListWithType;
   final List<List<Color>> gradientColorsList;
   final List<Map<String, dynamic>> aggregatedAccountsList;
+
+  /// Per account, everything physically sitting there: own money plus
+  /// entrusted third-party money. Investment funds are never part of it.
+  final List<Map<String, dynamic>> aggregatedHeldAccountsList;
   final List<Map<String, dynamic>> aggregatedExpensesList;
   final List<Map<String, dynamic>> aggregatedInvestmentList;
   final bool isConnected;
@@ -118,6 +122,7 @@ class HomeState {
     this.savingsList = const [],
     this.myExpenses = const [],
     this.aggregatedAccountsList = const [],
+    this.aggregatedHeldAccountsList = const [],
     this.cardsList = const [],
     this.aggregatedExpensesList = const [],
     this.investmentAccountList = const [],
@@ -168,19 +173,13 @@ class HomeState {
         "page": InvestmentsPage(),
       },
       {"image_text": 'savings', "asset_name": '', "page": SavingsPage()},
-      // Temporarily hidden from home grid; feature logic untouched.
-      // {"image_text": "zakat", "asset_name": '', "page": ZakatPage()},
+      {"image_text": "zakat", "asset_name": '', "page": ZakatPage()},
       {
         "image_text": "statements",
         "asset_name": '',
         "page": StatementSummaryPage(),
       },
-      {
-        "image_text": "analytics",
-        "asset_name": '',
-        "page": AnalyticsPage(),
-      },
-      {"image_text": "profile", "asset_name": '', "page": ProfilePage()},
+      {"image_text": "analytics", "asset_name": '', "page": AnalyticsPage()},
       {"image_text": "search", "asset_name": '', "page": SearchPage()},
       // {"image_text": "loans", "asset_name": 'loan', "page": null},
     ],
@@ -273,6 +272,39 @@ class HomeState {
     ],
   });
 
+  /// Accounts offered by the transfer pickers, carrying own + entrusted money:
+  /// cash in an account is interchangeable, and the entrusted ledger tracks
+  /// whose it is separately. Investment funds live on the Investments tab
+  /// only, so they are never a source or a destination, and an account whose
+  /// combined balance is zero holds no money at all, so it is not offered.
+  List<Map<String, dynamic>> get transferAccountOptions =>
+      aggregatedHeldAccountsList;
+
+  FinancialOverview get financialOverview => FinancialOverview._(
+    bankAccounts: _sumRows(aggregatedHeldAccountsList),
+    personalCash: tempBalance,
+    receivable: _sumRows(accountsReceivable),
+    investments: investmentBalance,
+    entrustedTotal: aggregatedThirdPartyPeople.fold(
+      0,
+      (total, p) => total + _rowInt(p['balance']),
+    ),
+    entrustedInvested: aggregatedThirdPartyPeople.fold(
+      0,
+      (total, p) => total + _rowInt(p['inInvestments']),
+    ),
+    payable: _sumRows(accountsPayable).abs(),
+  );
+
+  static int _rowInt(dynamic raw) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
+  static int _sumRows(List<Map<String, dynamic>> rows) =>
+      rows.fold(0, (total, row) => total + _rowInt(row['amount']));
+
   HomeState copyWith({
     double? cashFlowEarnedValue,
     double? cashFlowSpentValue,
@@ -327,6 +359,7 @@ class HomeState {
     List<Map<String, dynamic>>? allExpenses,
     List<Map<String, dynamic>>? myExpenses,
     List<Map<String, dynamic>>? aggregatedAccountsList,
+    List<Map<String, dynamic>>? aggregatedHeldAccountsList,
     List<Map<String, dynamic>>? aggregatedExpensesList,
     List<Map<String, dynamic>>? statementList,
     List<Map<String, dynamic>>? filteredStatementList,
@@ -387,6 +420,8 @@ class HomeState {
       expenseDates: expenseDates ?? this.expenseDates,
       aggregatedAccountsList:
           aggregatedAccountsList ?? this.aggregatedAccountsList,
+      aggregatedHeldAccountsList:
+          aggregatedHeldAccountsList ?? this.aggregatedHeldAccountsList,
       aggregatedExpensesList:
           aggregatedExpensesList ?? this.aggregatedExpensesList,
       searchResults: searchResults ?? this.searchResults,
@@ -422,4 +457,34 @@ class HomeState {
       isConnected: isConnected ?? this.isConnected,
     );
   }
+}
+
+/// Read-only presentation of the money the app already tracks. Entrusted money
+/// sits inside [bankAccounts] and [investments], so it is subtracted once as a
+/// liability rather than removed from the asset lines.
+class FinancialOverview {
+  final int bankAccounts;
+  final int personalCash;
+  final int receivable;
+  final int investments;
+  final int entrustedTotal;
+  final int entrustedInvested;
+  final int payable;
+
+  FinancialOverview._({
+    required this.bankAccounts,
+    required this.personalCash,
+    required this.receivable,
+    required this.investments,
+    required this.entrustedTotal,
+    required this.entrustedInvested,
+    required this.payable,
+  });
+
+  int get entrustedInAccounts => entrustedTotal - entrustedInvested;
+  int get personalInvestments => investments - entrustedInvested;
+  int get totalCashAndReceivables => bankAccounts + receivable;
+  int get totalAssets => totalCashAndReceivables + investments;
+  int get totalLiabilities => entrustedTotal + payable;
+  int get netPersonalWorth => totalAssets - totalLiabilities;
 }

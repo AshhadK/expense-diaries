@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/constants.dart';
 
-
 class CustomInput extends StatefulWidget {
   final bool? isObscure;
   final String labelText;
@@ -50,9 +49,7 @@ class _CustomInputState extends State<CustomInput> {
             fontSize: 14,
           ),
         ),
-        const SizedBox(
-          height: 10,
-        ),
+        const SizedBox(height: 10),
         TextField(
           controller: widget.controller,
           onSubmitted: (_) => widget.onSubmitted(),
@@ -74,7 +71,10 @@ class _CustomInputState extends State<CustomInput> {
             // ),
             hintText: widget.hintText ?? "",
             hintStyle: TextStyle(
-                fontSize: 14.0, color: lightGrey, fontWeight: FontWeight.w100),
+              fontSize: 14.0,
+              color: lightGrey,
+              fontWeight: FontWeight.w100,
+            ),
             suffixIcon: widget.isObscure == true
                 ? IconButton(
                     onPressed: () {
@@ -85,28 +85,21 @@ class _CustomInputState extends State<CustomInput> {
                     icon: Icon(view ? Icons.visibility : Icons.visibility_off),
                   )
                 : null,
-            contentPadding:
-                const EdgeInsets.symmetric(vertical: 12.0, horizontal: 10.0),
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 12.0,
+              horizontal: 10.0,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10.0),
-              borderSide: const BorderSide(
-                width: 3.0,
-                color: Colors.grey,
-              ),
+              borderSide: const BorderSide(width: 3.0, color: Colors.grey),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10.0),
-              borderSide: const BorderSide(
-                width: 3.0,
-                color: Colors.grey,
-              ),
+              borderSide: const BorderSide(width: 3.0, color: Colors.grey),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10.0),
-              borderSide: BorderSide(
-                width: 3.0,
-                color: primaryColor,
-              ),
+              borderSide: BorderSide(width: 3.0, color: primaryColor),
             ),
           ),
         ),
@@ -114,11 +107,7 @@ class _CustomInputState extends State<CustomInput> {
             ? Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      widget.widget ?? Container(),
-                    ],
-                  ),
+                  Row(children: [widget.widget ?? Container()]),
                   Padding(
                     padding: (widget.widget == Container())
                         ? const EdgeInsets.only(top: 8.0)
@@ -135,9 +124,7 @@ class _CustomInputState extends State<CustomInput> {
                 ],
               )
             : Container(),
-        const SizedBox(
-          height: 30,
-        ),
+        const SizedBox(height: 30),
       ],
     );
   }

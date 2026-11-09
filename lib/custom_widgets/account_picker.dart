@@ -23,9 +23,7 @@ class BankAccountPicker extends StatelessWidget {
           onChanged(index);
         },
         physics: const FixedExtentScrollPhysics(),
-        controller: FixedExtentScrollController(
-          initialItem: 1,
-        ),
+        controller: FixedExtentScrollController(initialItem: 1),
         childDelegate: ListWheelChildBuilderDelegate(
           builder: (context, index) {
             final account = list[index];
@@ -33,25 +31,27 @@ class BankAccountPicker extends StatelessWidget {
             final isSelected = account['logo'] == selectedAccount;
 
             return selectedAccount.isEmpty
-                ? const Text("?",
-                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900))
+                ? const Text(
+                    "?",
+                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900),
+                  )
                 : isSelected
-                    ? Center(
-                        child: Image.asset(
-                          account['logo'],
-                          height: 70,
-                          width: 70,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Center(
-                        child: Image.asset(
-                          selectedAccount,
-                          height: 70,
-                          width: 70,
-                          fit: BoxFit.cover,
-                        ),
-                      );
+                ? Center(
+                    child: Image.asset(
+                      account['logo'],
+                      height: 70,
+                      width: 70,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : Center(
+                    child: Image.asset(
+                      selectedAccount,
+                      height: 70,
+                      width: 70,
+                      fit: BoxFit.cover,
+                    ),
+                  );
           },
           childCount: list.length,
         ),

@@ -148,9 +148,9 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                   MyDateSelectorWidget(dateController: dateController),
                   const SizedBox(height: 30.0),
                   Theme(
-                    data: Theme.of(context).copyWith(
-                      unselectedWidgetColor: Colors.white,
-                    ),
+                    data: Theme.of(
+                      context,
+                    ).copyWith(unselectedWidgetColor: Colors.white),
                     child: CheckboxListTile(
                       value: useThirdParty,
                       activeColor: primaryColor,
@@ -172,7 +172,9 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               backgroundColor: errorRed,
-                              content: const Text('Add third-party funds first'),
+                              content: const Text(
+                                'Add third-party funds first',
+                              ),
                             ),
                           );
                           return;
@@ -195,214 +197,217 @@ class AddExpenseWidgetState extends State<AddExpenseWidget> {
                           onPressed: () {
                             final int controllerValue;
 
-                          if (amountController.text.isEmpty) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: Colors.red,
-                                content: Text("Add all fields"),
-                              ),
-                            );
-                            return;
-                          }
-
-                          DateTime currentDateTime = DateTime.now();
-                          String date = DateFormat(
-                            'dd-MMMM-yyyy',
-                          ).format(currentDateTime);
-
-                          // Parse amount from the controller and check for insufficient balance
-                          controllerValue = int.parse(amountController.text);
-
-                          if (useThirdParty) {
-                            final person = selectedPerson?.trim() ?? '';
-                            if (person.isEmpty) {
+                            if (amountController.text.isEmpty) {
                               Navigator.pop(context);
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: errorRed,
-                                  content: const Text('Select a person'),
+                                const SnackBar(
+                                  backgroundColor: Colors.red,
+                                  content: Text("Add all fields"),
                                 ),
                               );
                               return;
                             }
 
-                            final String expenseTitle = titleController
-                                    .text
-                                    .trim()
-                                    .isEmpty
-                                ? state.selectedExpense
-                                : titleController.text.trim();
-                            final String dateValue = dateController.text.isEmpty
-                                ? date
-                                : dateController.text;
+                            DateTime currentDateTime = DateTime.now();
+                            String date = DateFormat(
+                              'dd-MMMM-yyyy',
+                            ).format(currentDateTime);
 
-                            widget.homeBloc.add(
-                              AddThirdPartyExpenseEvent(
-                                person: person,
-                                amount: controllerValue,
-                                title: expenseTitle,
-                                category: state.selectedExpense,
-                                date: dateValue,
-                              ),
-                            );
+                            // Parse amount from the controller and check for insufficient balance
+                            controllerValue = int.parse(amountController.text);
 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: successGreen,
-                                content: Text(
-                                  'Expense added for $person',
+                            if (useThirdParty) {
+                              final person = selectedPerson?.trim() ?? '';
+                              if (person.isEmpty) {
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: errorRed,
+                                    content: const Text('Select a person'),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final String expenseTitle =
+                                  titleController.text.trim().isEmpty
+                                  ? state.selectedExpense
+                                  : titleController.text.trim();
+                              final String dateValue =
+                                  dateController.text.isEmpty
+                                  ? date
+                                  : dateController.text;
+
+                              widget.homeBloc.add(
+                                AddThirdPartyExpenseEvent(
+                                  person: person,
+                                  amount: controllerValue,
+                                  title: expenseTitle,
+                                  category: state.selectedExpense,
+                                  date: dateValue,
                                 ),
-                              ),
-                            );
-
-                            widget.homeBloc.add(ShowThirdPartyFundsEvent());
-                            amountController.clear();
-                            amountField.unfocus();
-                            titleController.clear();
-                            titleField.unfocus();
-                            Navigator.pop(context);
-                            return;
-                          }
-
-                          if (selectedKey.value.isEmpty) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: Colors.red,
-                                content: Text("Please select an account mode"),
-                              ),
-                            );
-                            return;
-                          }
-
-                          // Find the selected account
-                          final String accountName =
-                              selectedKey.value[0]["name"]?.toString() ?? '';
-                          if (accountName.isEmpty) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: Colors.red,
-                                content: Text("Invalid account selected"),
-                              ),
-                            );
-                            return;
-                          }
-                          final Map<String, dynamic> selectedAccount = state
-                              .aggregatedAccountsList
-                              .firstWhere(
-                                (account) =>
-                                    (account["name"]?.toString() ?? '') ==
-                                    accountName,
-                                orElse: () => {},
                               );
-                          if (selectedAccount.isEmpty) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: Colors.red,
-                                content: Text(
-                                  "Account not found: $accountName",
-                                ),
-                              ),
-                            );
-                            return;
-                          }
 
-                          // Allow the account to go negative and persist that balance.
-                          final int currentBalance =
-                              (selectedAccount["amount"] is num)
-                                  ? (selectedAccount["amount"] as num).toInt()
-                                  : int.tryParse(
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: successGreen,
+                                  content: Text('Expense added for $person'),
+                                ),
+                              );
+
+                              widget.homeBloc.add(ShowThirdPartyFundsEvent());
+                              amountController.clear();
+                              amountField.unfocus();
+                              titleController.clear();
+                              titleField.unfocus();
+                              Navigator.pop(context);
+                              return;
+                            }
+
+                            if (selectedKey.value.isEmpty) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  backgroundColor: Colors.red,
+                                  content: Text(
+                                    "Please select an account mode",
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+
+                            // Find the selected account
+                            final String accountName =
+                                selectedKey.value[0]["name"]?.toString() ?? '';
+                            if (accountName.isEmpty) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  backgroundColor: Colors.red,
+                                  content: Text("Invalid account selected"),
+                                ),
+                              );
+                              return;
+                            }
+                            final Map<String, dynamic> selectedAccount = state
+                                .aggregatedHeldAccountsList
+                                .firstWhere(
+                                  (account) =>
+                                      (account["name"]?.toString() ?? '') ==
+                                      accountName,
+                                  orElse: () => {},
+                                );
+                            if (selectedAccount.isEmpty) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: Colors.red,
+                                  content: Text(
+                                    "Account not found: $accountName",
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+
+                            // Allow the account to go negative and persist that balance.
+                            final int currentBalance =
+                                (selectedAccount["amount"] is num)
+                                ? (selectedAccount["amount"] as num).toInt()
+                                : int.tryParse(
                                         selectedAccount["amount"]?.toString() ??
                                             '',
                                       ) ??
                                       0;
 
-                          String time = DateFormat(
-                            'hh:mm a',
-                          ).format(currentDateTime);
+                            String time = DateFormat(
+                              'hh:mm a',
+                            ).format(currentDateTime);
 
-                          //Add account event
-                          widget.homeBloc.add(
-                            AddAccountEvent(
-                              account: {
-                                "name": accountName,
-                                "logo":
-                                    selectedKey.value[0]['logo']?.toString() ??
-                                        '',
-                                "title": state.selectedExpense,
-                                "amount": -controllerValue, // Negate the amount
-                                "balance": currentBalance - controllerValue,
-                                "date": dateController.text.isEmpty
-                                    ? date
-                                    : dateController.text,
-                                "time": time,
-                              },
-                            ),
-                          );
-
-                          final selectedExpense = state.allExpenses.firstWhere(
-                            (expense) =>
-                                expense['name'] == state.selectedExpense,
-                          );
-
-                          // Add expense event
-                          widget.homeBloc.add(
-                            AddExpenseEvent(
-                              expense: {
-                                "title": titleController.text.isEmpty
-                                    ? state.selectedExpense
-                                    : titleController.text,
-                                "account": accountName,
-                                "logo": selectedExpense['logo'],
-                                "name": state.selectedExpense,
-                                "amount": controllerValue,
-                                "balance": controllerValue + state.expenseValue,
-                                "date": dateController.text.isEmpty
-                                    ? date
-                                    : dateController.text,
-                                "time": time,
-                              },
-                            ),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: successGreen,
-                              content: Text(
-                                "Expense: ${titleController.text.isEmpty ? state.selectedExpense : titleController.text} added",
+                            //Add account event
+                            widget.homeBloc.add(
+                              AddAccountEvent(
+                                account: {
+                                  "name": accountName,
+                                  "logo":
+                                      selectedKey.value[0]['logo']
+                                          ?.toString() ??
+                                      '',
+                                  "title": state.selectedExpense,
+                                  "amount":
+                                      -controllerValue, // Negate the amount
+                                  "balance": currentBalance - controllerValue,
+                                  "date": dateController.text.isEmpty
+                                      ? date
+                                      : dateController.text,
+                                  "time": time,
+                                },
                               ),
-                            ),
-                          );
-                          // Trigger page load events
-                          widget.homeBloc.add(OnPageLoadEvents());
+                            );
 
-                          // Clear controllers and unfocus fields
-                          amountController.clear();
-                          amountField.unfocus();
-                          titleController.clear();
-                          titleField.unfocus();
-                          Navigator.pop(context);
-                        },
-                        child: const Text("Add"),
+                            final selectedExpense = state.allExpenses
+                                .firstWhere(
+                                  (expense) =>
+                                      expense['name'] == state.selectedExpense,
+                                );
+
+                            // Add expense event
+                            widget.homeBloc.add(
+                              AddExpenseEvent(
+                                expense: {
+                                  "title": titleController.text.isEmpty
+                                      ? state.selectedExpense
+                                      : titleController.text,
+                                  "account": accountName,
+                                  "logo": selectedExpense['logo'],
+                                  "name": state.selectedExpense,
+                                  "amount": controllerValue,
+                                  "balance":
+                                      controllerValue + state.expenseValue,
+                                  "date": dateController.text.isEmpty
+                                      ? date
+                                      : dateController.text,
+                                  "time": time,
+                                },
+                              ),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: successGreen,
+                                content: Text(
+                                  "Expense: ${titleController.text.isEmpty ? state.selectedExpense : titleController.text} added",
+                                ),
+                              ),
+                            );
+                            // Trigger page load events
+                            widget.homeBloc.add(OnPageLoadEvents());
+
+                            // Clear controllers and unfocus fields
+                            amountController.clear();
+                            amountField.unfocus();
+                            titleController.clear();
+                            titleField.unfocus();
+                            Navigator.pop(context);
+                          },
+                          child: const Text("Add"),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 20),
-                    SizedBox(
-                      width: 110,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          amountController.clear();
-                          amountField.unfocus();
-                          titleController.clear();
-                          titleField.unfocus();
-                          Navigator.pop(context);
-                        },
-                        child: const Text("Close"),
+                      const SizedBox(width: 20),
+                      SizedBox(
+                        width: 110,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            amountController.clear();
+                            amountField.unfocus();
+                            titleController.clear();
+                            titleField.unfocus();
+                            Navigator.pop(context);
+                          },
+                          child: const Text("Close"),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
                   ),
                 ],
               );

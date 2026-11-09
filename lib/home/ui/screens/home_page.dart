@@ -14,6 +14,7 @@ import '../../../custom_widgets/dual_indicators.dart';
 import '../../../custom_widgets/home_icons.dart';
 import '../../../user_authentication/ui/login.dart';
 import '../../bloc/home_bloc.dart';
+import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -117,18 +118,40 @@ class _HomePageState extends State<HomePage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      Icon(Icons.account_circle_rounded, color: primaryColor),
-                      BlocBuilder<HomeBloc, HomeState>(
-                        bloc: homeBloc,
-                        builder: (context, state) {
-                          return Text(
-                            state.firstName,
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (BuildContext context) {
+                                return const ProfilePage();
+                              },
                             ),
                           );
                         },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.account_circle_rounded,
+                              color: primaryColor,
+                            ),
+                            BlocBuilder<HomeBloc, HomeState>(
+                              bloc: homeBloc,
+                              builder: (context, state) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(left: 6),
+                                  child: Text(
+                                    state.firstName,
+                                    style: TextStyle(
+                                      color: primaryColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 10),
                       GestureDetector(

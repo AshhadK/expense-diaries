@@ -599,8 +599,9 @@ class _FirebaseRecentTransactionsPageState
                         ),
                       )
                     else
-                      ...zeroAmountTransactions
-                          .map((item) => _buildTransactionTile(item)),
+                      ...zeroAmountTransactions.map(
+                        (item) => _buildTransactionTile(item),
+                      ),
                   ],
                 );
               },

@@ -37,10 +37,7 @@ Future<void> shareThirdPartyStatement({
   final safeName = person.trim().replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-');
   final name = safeName.isEmpty ? 'statement' : safeName;
   final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
-  await Printing.sharePdf(
-    bytes: bytes,
-    filename: 'Entrusted-$name-$stamp.pdf',
-  );
+  await Printing.sharePdf(bytes: bytes, filename: 'Entrusted-$name-$stamp.pdf');
 }
 
 Future<Uint8List> buildThirdPartyStatementPdf({
@@ -75,7 +72,10 @@ Future<Uint8List> buildThirdPartyStatementPdf({
               margin: const pw.EdgeInsets.only(bottom: 10),
               child: pw.Text(
                 '$person - $scopeLabel',
-                style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.grey600,
+                ),
               ),
             ),
       footer: (context) => pw.Container(
@@ -89,11 +89,17 @@ Future<Uint8List> buildThirdPartyStatementPdf({
           children: [
             pw.Text(
               'Expense Diaries',
-              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+              style: const pw.TextStyle(
+                fontSize: 7.5,
+                color: PdfColors.grey600,
+              ),
             ),
             pw.Text(
               'Page ${context.pageNumber} of ${context.pagesCount}',
-              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+              style: const pw.TextStyle(
+                fontSize: 7.5,
+                color: PdfColors.grey600,
+              ),
             ),
           ],
         ),
@@ -143,7 +149,9 @@ List<_Month> _monthSections(List<Map<String, dynamic>> entries) {
   return keys
       .map(
         (key) => _Month(
-          label: DateFormat('MMMM yyyy').format(DateFormat('yyyy-MM').parse(key)),
+          label: DateFormat(
+            'MMMM yyyy',
+          ).format(DateFormat('yyyy-MM').parse(key)),
           entries: grouped[key]!,
           totals: _totals(grouped[key]!),
         ),
@@ -353,9 +361,12 @@ pw.TableRow _entryRow(Map<String, dynamic> entry) {
   final type = _string(entry['type']);
   final amount = _int(entry['amount']);
   final date = _dateTime(entry)!;
+  final isMemo = type == 'invest' || type == 'redeem';
   final fallback = switch (type) {
     'fund_in' => 'Received',
     'fund_out' => 'Returned',
+    'invest' => 'Invested',
+    'redeem' => 'Redeemed',
     _ => 'Expense',
   };
   final title = _string(entry['title']).isEmpty
@@ -363,7 +374,9 @@ pw.TableRow _entryRow(Map<String, dynamic> entry) {
       : _string(entry['title']);
   final detail = [
     if (_string(entry['category']).isNotEmpty) _string(entry['category']),
+    if (_string(entry['fund']).isNotEmpty) _string(entry['fund']),
     if (_string(entry['account']).isNotEmpty) _string(entry['account']),
+    if (isMemo) 'Rs. ${_money.format(amount)}',
     DateFormat('hh:mm a').format(date),
   ].join('  ·  ');
 
@@ -390,7 +403,7 @@ pw.TableRow _entryRow(Map<String, dynamic> entry) {
         align: pw.TextAlign.right,
       ),
       _cell(
-        type == 'fund_in' ? '' : _money.format(amount),
+        type == 'fund_in' || isMemo ? '' : _money.format(amount),
         size: 8.5,
         color: _red,
         align: pw.TextAlign.right,

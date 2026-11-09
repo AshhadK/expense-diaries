@@ -38,6 +38,7 @@ void main() {
         'expense_keytest-user': jsonEncode([]),
         'payable_keytest-user': jsonEncode([]),
         'receivable_keytest-user': jsonEncode([]),
+        'correction_mom_payable_16000': true,
       });
 
       Future<void> reload(HomeBloc bloc) async {
@@ -46,8 +47,10 @@ void main() {
       }
 
       int cashOf(HomeBloc bloc) =>
-          bloc.state.aggregatedAccountsList
-              .firstWhere((a) => a['name'] == 'Cash')['amount'] as int;
+          bloc.state.aggregatedAccountsList.firstWhere(
+                (a) => a['name'] == 'Cash',
+              )['amount']
+              as int;
 
       Future<List<Map<String, dynamic>>> stored(String key) async {
         final prefs = await SharedPreferences.getInstance();
@@ -59,8 +62,9 @@ void main() {
       await reload(bloc);
       expect(cashOf(bloc), 10000);
 
-      final cash = bloc.state.aggregatedAccountsList
-          .firstWhere((a) => a['name'] == 'Cash');
+      final cash = bloc.state.aggregatedAccountsList.firstWhere(
+        (a) => a['name'] == 'Cash',
+      );
 
       final payable = {
         'id': 'payable-1',
@@ -93,19 +97,25 @@ void main() {
       expect(payables.single['id'], 'payable-1');
 
       // Overpayment is rejected and changes nothing.
-      bloc.add(PayPayableEvent(payable: payables.single, account: cash, amount: 4000));
+      bloc.add(
+        PayPayableEvent(payable: payables.single, account: cash, amount: 4000),
+      );
       await reload(bloc);
       expect(cashOf(bloc), 13000);
       payables = await stored('payable_keytest-user');
       expect(payables.single['amount'], -3000);
 
       // Zero is rejected too.
-      bloc.add(PayPayableEvent(payable: payables.single, account: cash, amount: 0));
+      bloc.add(
+        PayPayableEvent(payable: payables.single, account: cash, amount: 0),
+      );
       await reload(bloc);
       expect(cashOf(bloc), 13000);
 
       // Paying the remainder removes the entry.
-      bloc.add(PayPayableEvent(payable: payables.single, account: cash, amount: 3000));
+      bloc.add(
+        PayPayableEvent(payable: payables.single, account: cash, amount: 3000),
+      );
       await reload(bloc);
       expect(cashOf(bloc), 10000);
       expect(await stored('payable_keytest-user'), isEmpty);
@@ -237,6 +247,7 @@ void main() {
         'expense_keymerge-user': jsonEncode([]),
         'payable_keymerge-user': jsonEncode([]),
         'receivable_keymerge-user': jsonEncode([]),
+        'correction_mom_payable_16000': true,
       });
 
       Future<void> reload(HomeBloc bloc) async {
@@ -245,8 +256,10 @@ void main() {
       }
 
       int cashOf(HomeBloc bloc) =>
-          bloc.state.aggregatedAccountsList
-              .firstWhere((a) => a['name'] == 'Cash')['amount'] as int;
+          bloc.state.aggregatedAccountsList.firstWhere(
+                (a) => a['name'] == 'Cash',
+              )['amount']
+              as int;
 
       Map<String, dynamic> entry(String name, int amount, String category) => {
         'id': '$name-$amount',
@@ -259,8 +272,9 @@ void main() {
 
       final bloc = HomeBloc();
       await reload(bloc);
-      final cash = bloc.state.aggregatedAccountsList
-          .firstWhere((a) => a['name'] == 'Cash');
+      final cash = bloc.state.aggregatedAccountsList.firstWhere(
+        (a) => a['name'] == 'Cash',
+      );
 
       bloc.add(
         AddPayableEvent(payable: entry('Ali', -500, 'payable'), account: cash),
@@ -268,7 +282,10 @@ void main() {
       await reload(bloc);
       // Same person, different spelling/casing, still one merged row.
       bloc.add(
-        AddPayableEvent(payable: entry(' ali ', -300, 'payable'), account: cash),
+        AddPayableEvent(
+          payable: entry(' ali ', -300, 'payable'),
+          account: cash,
+        ),
       );
       await reload(bloc);
 
@@ -367,6 +384,7 @@ void main() {
           },
         ]),
         'receivable_keylegacy-user': jsonEncode([]),
+        'correction_mom_payable_16000': true,
       });
 
       final bloc = HomeBloc();
@@ -374,8 +392,10 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 500));
 
       int cashOf() =>
-          bloc.state.aggregatedAccountsList
-              .firstWhere((a) => a['name'] == 'Cash')['amount'] as int;
+          bloc.state.aggregatedAccountsList.firstWhere(
+                (a) => a['name'] == 'Cash',
+              )['amount']
+              as int;
       expect(cashOf(), 10500);
 
       bloc.add(
@@ -444,6 +464,7 @@ void main() {
           {'name': 'Sami', 'amount': -250, 'category': 'payable'},
         ]),
         'receivable_keybahl-user': jsonEncode([]),
+        'correction_mom_payable_16000': true,
       });
 
       final bloc = HomeBloc();

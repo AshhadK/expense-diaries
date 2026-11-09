@@ -11,23 +11,24 @@ const _flags = {
   'correction_bahl_recovery_60000_20261015': true,
   'correction_bahl_phantom_60000_20261015_v3': true,
   'correction_bahl_phantom_60000_20261015_v4': true,
+  'correction_mom_payable_16000': true,
   'correction_pakqatar_inout_10000_v6': true,
 };
 
 void main() {
-  testWidgets('Zakat page finds the nisab year and reports 2.5%',
-      (tester) async {
+  testWidgets('Zakat page finds the nisab year and reports 2.5%', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'token': 'test-user',
       ..._flags,
-      'zakat_gold_rate_test-user': 200000.0,
-      'zakat_silver_rate_test-user': 2500.0,
+      'zakat_gold_rate_test-user': 36000.0,
       'account_keytest-user': jsonEncode([
         {
           'name': 'Cash',
           'logo': 'assets/images/banks/cash.png',
           'title': 'Opening',
-          'amount': 2000000,
+          'amount': 8000000,
           'date': '01-January-2024',
           'time': '10:00 AM',
         },
@@ -40,7 +41,7 @@ void main() {
           'logo': 'assets/images/banks/gold.png',
           'title': 'Gold',
           'holdingType': 'gold',
-          'grams': 10,
+          'grams': 100,
           'karat': 24,
           'amount': 0,
           'date': '01-January-2024',
@@ -66,12 +67,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ZakatPage()));
     await tester.pumpAndSettle(const Duration(milliseconds: 800));
 
-    // Cash 2,000,000 + gold 10g 24K at 200,000/g - payable 500,000
-    expect(find.text('Rs. 2,000,000'), findsWidgets);
-    expect(find.text('Rs. 3,500,000'), findsWidgets);
+    // Cash 8,000,000 + gold 100g 24K at 36,000/g - payable 500,000
+    expect(find.text('Rs. 8,000,000'), findsWidgets);
+    expect(find.text('Rs. 11,100,000'), findsWidgets);
     expect(find.text('Zakat payable'), findsOneWidget);
-    expect(find.text('Rs. 87,500'), findsWidgets);
-    expect(find.text('Rs. 1,530,900'), findsWidgets);
+    expect(find.text('Rs. 277,500'), findsWidgets);
+    expect(find.text('Rs. 3,149,280'), findsWidgets);
     expect(find.text('24K gold / gram'), findsOneWidget);
 
     // Let the auto-sync debounce timer that storeList leaves behind fire.
@@ -95,10 +96,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ZakatPage()));
     await tester.pumpAndSettle(const Duration(milliseconds: 800));
 
-    expect(
-      find.text('Set the gold and silver rate to work out nisab.'),
-      findsOneWidget,
-    );
+    expect(find.text('Set the gold rate to work out nisab.'), findsOneWidget);
     expect(find.text('Below nisab'), findsOneWidget);
   });
 }

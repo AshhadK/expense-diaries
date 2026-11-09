@@ -20,11 +20,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
   late TextEditingController endDateController;
   final bool generateStatement = false;
   final DateFormat dateFormat = DateFormat('dd-MMMM-yyyy');
-  final List<String> type = [
-    'All Transactions',
-    'Credits Only',
-    'Debits Only',
-  ];
+  final List<String> type = ['All Transactions', 'Credits Only', 'Debits Only'];
 
   // Get the current date
   DateTime now = DateTime.now();
@@ -55,10 +51,11 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
         title: Text(
           "STATEMENT",
           style: TextStyle(
-              color: primaryColor,
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.w900,
-              fontSize: 20),
+            color: primaryColor,
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w900,
+            fontSize: 20,
+          ),
         ),
       ),
       // floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -72,9 +69,7 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(
-                height: 20,
-              ),
+              const SizedBox(height: 20),
               BlocBuilder<HomeBloc, HomeState>(
                 bloc: homeBloc,
                 builder: (context, state) {
@@ -93,13 +88,8 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                   );
                 },
               ),
-              const SizedBox(
-                height: 10,
-              ),
-              FilterOptionsWidget(
-                homeBloc: homeBloc,
-                page: 'summary',
-              ),
+              const SizedBox(height: 10),
+              FilterOptionsWidget(homeBloc: homeBloc, page: 'summary'),
               BlocBuilder<HomeBloc, HomeState>(
                 bloc: homeBloc,
                 builder: (context, state) {
@@ -110,62 +100,75 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               DateSelecterWidget(
-                                  hintText: state.startDate.isEmpty
-                                      ? 'dd mm yyy'
-                                      : state.startDate,
-                                  controller: startDateController,
-                                  onPressed: () async {
-                                    DateTime? picked = await showDatePicker(
-                                      context: context,
-                                      initialDate: DateTime.now(),
-                                      firstDate: DateTime(2000),
-                                      lastDate: DateTime.now(),
+                                hintText: state.startDate.isEmpty
+                                    ? 'dd mm yyy'
+                                    : state.startDate,
+                                controller: startDateController,
+                                onPressed: () async {
+                                  DateTime? picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: DateTime.now(),
+                                    firstDate: DateTime(2000),
+                                    lastDate: DateTime.now(),
+                                  );
+                                  if (picked != null) {
+                                    final DateFormat dateFormat = DateFormat(
+                                      'dd-MMMM-yyyy',
                                     );
-                                    if (picked != null) {
-                                      final DateFormat dateFormat =
-                                          DateFormat('dd-MMMM-yyyy');
-                                      final String formattedDate =
-                                          dateFormat.format(picked);
-                                      homeBloc.add(OnChangedFilterStartDate(
-                                          startDate: formattedDate));
-                                    }
-                                  },
-                                  inputTitle: 'From'),
+                                    final String formattedDate = dateFormat
+                                        .format(picked);
+                                    homeBloc.add(
+                                      OnChangedFilterStartDate(
+                                        startDate: formattedDate,
+                                      ),
+                                    );
+                                  }
+                                },
+                                inputTitle: 'From',
+                              ),
                               DateSelecterWidget(
-                                  hintText: state.endDate.isEmpty
-                                      ? 'dd mm yyy'
-                                      : state.endDate,
-                                  controller: endDateController,
-                                  onPressed: () async {
-                                    if (state.startDate.isEmpty) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(const SnackBar(
+                                hintText: state.endDate.isEmpty
+                                    ? 'dd mm yyy'
+                                    : state.endDate,
+                                controller: endDateController,
+                                onPressed: () async {
+                                  if (state.startDate.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
                                         backgroundColor: Colors.red,
                                         content: Text("Enter start Date First"),
-                                      ));
-                                      return;
-                                    }
-                                    final DateFormat dateFormat =
-                                        DateFormat('dd-MMMM-yyyy');
-                                    final DateTime parsedDate =
-                                        dateFormat.parse(state.startDate);
-                                    // Parse the date string to a DateTime object
-                                    DateTime? picked = await showDatePicker(
-                                      context: context,
-                                      initialDate: DateTime.now(),
-                                      firstDate: parsedDate,
-                                      lastDate: DateTime.now(),
+                                      ),
                                     );
-                                    if (picked != null) {
-                                      final DateFormat dateFormat =
-                                          DateFormat('dd-MMMM-yyyy');
-                                      final String formattedDate =
-                                          dateFormat.format(picked);
-                                      homeBloc.add(OnChangedFilterEndDate(
-                                          endDate: formattedDate));
-                                    }
-                                  },
-                                  inputTitle: 'To'),
+                                    return;
+                                  }
+                                  final DateFormat dateFormat = DateFormat(
+                                    'dd-MMMM-yyyy',
+                                  );
+                                  final DateTime parsedDate = dateFormat.parse(
+                                    state.startDate,
+                                  );
+                                  // Parse the date string to a DateTime object
+                                  DateTime? picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: DateTime.now(),
+                                    firstDate: parsedDate,
+                                    lastDate: DateTime.now(),
+                                  );
+                                  if (picked != null) {
+                                    final DateFormat dateFormat = DateFormat(
+                                      'dd-MMMM-yyyy',
+                                    );
+                                    final String formattedDate = dateFormat
+                                        .format(picked);
+                                    homeBloc.add(
+                                      OnChangedFilterEndDate(
+                                        endDate: formattedDate,
+                                      ),
+                                    );
+                                  }
+                                },
+                                inputTitle: 'To',
+                              ),
                             ],
                           ),
                         )
@@ -180,105 +183,117 @@ class _StatementSummaryPageState extends State<StatementSummaryPage> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.all(8.0),
-                        child: Text(state.type.isEmpty
-                            ? 'Filter Transactions'
-                            : state.type),
+                        child: Text(
+                          state.type.isEmpty
+                              ? 'Filter Transactions'
+                              : state.type,
+                        ),
                       ),
                       IconButton(
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (BuildContext context) {
-                                return AlertDialog(
-                                  title: const Text('Select Type'),
-                                  content: SizedBox(
-                                    width: double.maxFinite,
-                                    child: ListView.builder(
-                                      shrinkWrap: true,
-                                      itemCount: type.length,
-                                      itemBuilder: (context, index) {
-                                        return ListTile(
-                                          title: Text(type[index]),
-                                          onTap: () {
-                                            homeBloc.add(OnChangedFilterType(
-                                                type: type[index]));
-                                            Navigator.pop(context);
-                                          },
-                                        );
-                                      },
-                                    ),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (BuildContext context) {
+                              return AlertDialog(
+                                title: const Text('Select Type'),
+                                content: SizedBox(
+                                  width: double.maxFinite,
+                                  child: ListView.builder(
+                                    shrinkWrap: true,
+                                    itemCount: type.length,
+                                    itemBuilder: (context, index) {
+                                      return ListTile(
+                                        title: Text(type[index]),
+                                        onTap: () {
+                                          homeBloc.add(
+                                            OnChangedFilterType(
+                                              type: type[index],
+                                            ),
+                                          );
+                                          Navigator.pop(context);
+                                        },
+                                      );
+                                    },
                                   ),
-                                );
-                              },
-                            );
-                          },
-                          icon: const Icon(Icons.filter_alt_outlined)),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.filter_alt_outlined),
+                      ),
                     ],
                   );
                 },
               ),
               BlocBuilder<HomeBloc, HomeState>(
-                  bloc: homeBloc,
-                  builder: (context, state) {
-                    String currentDate = '';
+                bloc: homeBloc,
+                builder: (context, state) {
+                  String currentDate = '';
 
-                    return state.filteredStatementList.isNotEmpty
-                        ? ListView.builder(
-                            physics: const NeverScrollableScrollPhysics(),
-                            shrinkWrap: true,
-                            itemCount: state.filteredStatementList.length,
-                            itemBuilder: (context, index) {
-                              bool showDate = false;
-                              final listValue =
-                                  state.filteredStatementList[index];
-                              if (listValue['date'] != currentDate) {
-                                showDate = true;
-                                currentDate = listValue['date'];
-                              }
+                  return state.filteredStatementList.isNotEmpty
+                      ? ListView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          itemCount: state.filteredStatementList.length,
+                          itemBuilder: (context, index) {
+                            bool showDate = false;
+                            final listValue =
+                                state.filteredStatementList[index];
+                            if (listValue['date'] != currentDate) {
+                              showDate = true;
+                              currentDate = listValue['date'];
+                            }
 
-                              return Column(
-                                children: [
-                                  if (showDate)
-                                    Container(
-                                      margin: const EdgeInsets.only(bottom: 20),
-                                      child: BoxShadowWidget(
-                                        color: primaryColor,
-                                        boxShadowChild: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 10),
-                                          child: Center(
-                                            child: Text(
-                                              listValue['date'],
-                                              style: TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: white),
+                            return Column(
+                              children: [
+                                if (showDate)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 20),
+                                    child: BoxShadowWidget(
+                                      color: primaryColor,
+                                      boxShadowChild: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            listValue['date'],
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: white,
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  TransactionsDataDisplay(
-                                    time: listValue['time'],
-                                    type: listValue['type'] ?? '',
-                                    subtitle:
-                                        listValue['name'] != listValue['title']
-                                            ? listValue['title'] ?? 'Recovered'
-                                            : listValue['name'],
-                                    // listValue['name'] != listValue['title']
-                                    //     ? listValue['title']
-                                    //     : listValue['name'],
-                                    title: listValue['name'],
-                                    amount: listValue['amount'],
-                                    balance: listValue['balance'] ?? 0,
                                   ),
-                                ],
-                              );
-                            })
-                        : const Center(
-                            child: Text(
-                                "No Transactions found in this date range"));
-                  }),
+                                TransactionsDataDisplay(
+                                  time: listValue['time'],
+                                  type: listValue['type'] ?? '',
+                                  subtitle:
+                                      listValue['name'] != listValue['title']
+                                      ? listValue['title'] ?? 'Recovered'
+                                      : listValue['name'],
+                                  // listValue['name'] != listValue['title']
+                                  //     ? listValue['title']
+                                  //     : listValue['name'],
+                                  title: listValue['name'],
+                                  amount: listValue['amount'],
+                                  balance: listValue['balance'] ?? 0,
+                                ),
+                              ],
+                            );
+                          },
+                        )
+                      : const Center(
+                          child: Text(
+                            "No Transactions found in this date range",
+                          ),
+                        );
+                },
+              ),
             ],
           ),
         ),

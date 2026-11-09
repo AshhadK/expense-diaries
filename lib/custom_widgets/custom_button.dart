@@ -13,14 +13,15 @@ class CustomButton extends StatefulWidget {
   final Function onPressed;
   final bool loadingState;
 
-  const CustomButton(
-      {super.key,
-      required this.buttonText,
-      this.routeText,
-      required this.routeTextPage,
-      this.routePage,
-      required this.onPressed,
-      required this.loadingState});
+  const CustomButton({
+    super.key,
+    required this.buttonText,
+    this.routeText,
+    required this.routeTextPage,
+    this.routePage,
+    required this.onPressed,
+    required this.loadingState,
+  });
 
   @override
   State<CustomButton> createState() => _CustomButtonState();
@@ -48,15 +49,18 @@ class _CustomButtonState extends State<CustomButton> {
             height: screenSize.width / 9,
             padding: const EdgeInsets.symmetric(horizontal: 10.0),
             decoration: BoxDecoration(
-                color: primaryColor, borderRadius: BorderRadius.circular(10)),
+              color: primaryColor,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Center(
               child: !widget.loadingState
                   ? Text(
                       widget.buttonText,
                       style: TextStyle(
-                          color: white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold),
+                        color: white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
                     )
                   : const CircularProgressIndicator(
                       strokeCap: StrokeCap.round,
@@ -65,9 +69,7 @@ class _CustomButtonState extends State<CustomButton> {
             ),
           ),
         ),
-        const SizedBox(
-          height: 30,
-        ),
+        const SizedBox(height: 30),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -87,9 +89,7 @@ class _CustomButtonState extends State<CustomButton> {
                   userAuthBloc.add(FetchAuthList());
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (context) => widget.routePage!,
-                    ),
+                    MaterialPageRoute(builder: (context) => widget.routePage!),
                   );
                 }
               },
@@ -104,9 +104,7 @@ class _CustomButtonState extends State<CustomButton> {
             ),
           ],
         ),
-        const SizedBox(
-          height: 15,
-        ),
+        const SizedBox(height: 15),
       ],
     );
   }
