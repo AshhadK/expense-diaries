@@ -11,6 +11,12 @@ void main() {
       '<html><body><h1><span>Gold Rate in Pakistan Today</span> — 24K Rs '
       '425,100 / <span data-en="Tola">Tola</span></h1></body></html>';
 
+  const silverPage =
+      '<html><body><section data-card="silver">'
+      '<span id="vSilverLocalSell">5,785</span> <small>PKR</small>'
+      '<span id="vSilverLocalBuy">5,725</span>'
+      '</section></body></html>';
+
   test('turns the published 24K tola benchmark into rupees per gram', () {
     final perGram = 425100 / 11.6638038;
     expect(
@@ -29,5 +35,23 @@ void main() {
       isNull,
     );
     expect(GoldRateService.parseRupeesPer24kGram('24K Rs 10/tola'), isNull);
+  });
+
+  test('reads the local silver per-tola benchmark', () {
+    expect(GoldRateService.parseSilverRupeesPerTola(silverPage), 5785);
+    expect(
+      GoldRateService.parseSilverRupeesPerTola(
+        '<p>Silver per tola Sell 5,785 PKR</p>',
+      ),
+      5785,
+    );
+  });
+
+  test('refuses a page without a believable silver rate', () {
+    expect(GoldRateService.parseSilverRupeesPerTola(metaPage), isNull);
+    expect(
+      GoldRateService.parseSilverRupeesPerTola('<html>403 Forbidden</html>'),
+      isNull,
+    );
   });
 }

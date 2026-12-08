@@ -4,9 +4,10 @@ import '/custom_widgets/box_shadow_widget.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-// import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../constants/constants.dart';
+import '../../../demo/demo_mode.dart';
 import '../../../custom_widgets/budget.dart';
 import '../../../custom_widgets/custom_backup_restore_widget.dart';
 import '../../../custom_widgets/custom_wallet.dart';
@@ -14,6 +15,7 @@ import '../../../custom_widgets/dual_indicators.dart';
 import '../../../custom_widgets/home_icons.dart';
 import '../../../user_authentication/ui/login.dart';
 import '../../bloc/home_bloc.dart';
+import '../widgets/first_run_guide.dart';
 import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -25,7 +27,14 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final HomeBloc homeBloc = HomeBloc();
-  // Timer? _timer;
+
+  final GlobalKey _accountsKey = GlobalKey();
+  final GlobalKey _addExpenseKey = GlobalKey();
+  final GlobalKey _expensesKey = GlobalKey();
+
+  bool _showGuide = false;
+  bool _guideChecked = false;
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +43,26 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       homeBloc.add(OnPageLoadEvents());
     });
+  }
+
+  Future<void> _maybeShowGuide(String token) async {
+    if (_guideChecked || token.isEmpty || isDemoAccount(token)) return;
+    _guideChecked = true;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('welcome_tour_done_$token') ?? false) return;
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _showGuide = true);
+    });
+  }
+
+  Future<void> _finishGuide() async {
+    final token = homeBloc.state.uuid;
+    if (token.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('welcome_tour_done_$token', true);
+    }
+    if (mounted) setState(() => _showGuide = false);
   }
 
   // Future<void> _runTask() async {
@@ -91,6 +120,7 @@ class _HomePageState extends State<HomePage> {
           );
           return;
         }
+        _maybeShowGuide(state.uuid);
         if (state.status.isNotEmpty && state.message.isNotEmpty) {
           final color = state.status == 'error' ? errorRed : successGreen;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -218,6 +248,11 @@ class _HomePageState extends State<HomePage> {
                             return IconRowWidget(
                               homeBloc: homeBloc,
                               icons: state.icons,
+                              iconKeys: {
+                                'accounts': _accountsKey,
+                                'add_expense': _addExpenseKey,
+                                'expenses': _expensesKey,
+                              },
                             );
                           },
                         ),
@@ -322,6 +357,18 @@ class _HomePageState extends State<HomePage> {
                 }
               },
             ),
+            if (_showGuide)
+              Positioned.fill(
+                child: FirstRunGuide(
+                  userName: homeBloc.state.firstName,
+                  targets: {
+                    'accounts': _accountsKey,
+                    'add_expense': _addExpenseKey,
+                    'expenses': _expensesKey,
+                  },
+                  onFinished: _finishGuide,
+                ),
+              ),
           ],
         ),
       ),

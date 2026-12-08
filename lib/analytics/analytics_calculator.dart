@@ -153,6 +153,7 @@ class AnalyticsCalculator {
       if (_isThirdPartyRelated(tx)) continue;
       if (category == 'investment') continue;
       if (category == 'loan') continue;
+      if (category == 'bc') continue;
       if (category == 'payable' || category == 'receivable') continue;
       if (title == 'Recovered') continue;
       if (_isReversalEntry(title)) continue;

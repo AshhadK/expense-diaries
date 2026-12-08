@@ -1,11 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_expense_app/zakat/zakat_calculator.dart';
 
-// Gold at Rs 200,000/g -> nisab 87.48 g = 17,496,000.
+// Gold at Rs 200,000/g -> gold nisab 87.48 g = 17,496,000.
 const _gold = 200000.0;
 
+// Silver at Rs 100,000/tola -> silver nisab 52.5 tola = 5,250,000.
+const _silver = 100000.0;
+
 ZakatResult _evaluate(List<ZakatRow> rows, {required DateTime today}) =>
-    computeZakat(rows: rows, goldRate24kPerGramPkr: _gold, today: today);
+    computeZakat(
+      rows: rows,
+      goldRate24kPerGramPkr: _gold,
+      silverRatePerTolaPkr: _silver,
+      today: today,
+    );
 
 ZakatRow _row(
   DateTime date,
@@ -19,7 +27,8 @@ void main() {
       _row(DateTime(2025, 1, 1), 20000000),
     ], today: DateTime(2026, 1, 1));
 
-    expect(result.nisabPkr, closeTo(17496000, 1));
+    expect(result.silverNisabPkr, closeTo(5250000, 1));
+    expect(result.goldNisabPkr, closeTo(17496000, 1));
     expect(result.nisabReachedOn, DateTime(2025, 1, 1));
     expect(result.dueDate, DateTime(2025, 12, 21));
     expect(result.isObligatory, isTrue);
@@ -50,6 +59,30 @@ void main() {
     expect(result.zakatDue, 0);
   });
 
+  test('silver nisab counts wealth that is below the gold nisab', () {
+    final result = _evaluate([
+      _row(DateTime(2025, 1, 1), 10000000),
+    ], today: DateTime(2026, 1, 1));
+
+    expect(result.silverNisabPkr, lessThan(result.goldNisabPkr));
+    expect(result.nisabReachedOn, DateTime(2025, 1, 1));
+    expect(result.isObligatory, isTrue);
+    expect(result.zakatDue, 250000);
+  });
+
+  test('cash and gold are combined to find the day nisab is reached', () {
+    final result = _evaluate([
+      _row(DateTime(2025, 1, 1), 3000000),
+      _row(DateTime(2025, 3, 1), 3000000, ZakatBucket.gold),
+    ], today: DateTime(2025, 4, 1));
+
+    // Cash alone stayed below 5,250,000; gold on 1-Mar pushed it over.
+    expect(result.goldCashNow, 6000000);
+    expect(result.nisabReachedOn, DateTime(2025, 3, 1));
+    expect(result.dueDate, DateTime(2026, 2, 18));
+    expect(result.isPendingYear, isTrue);
+  });
+
   test('a year only counts when nisab also holds on the anniversary', () {
     final result = _evaluate([
       _row(DateTime(2025, 1, 1), 20000000),
@@ -57,7 +90,7 @@ void main() {
       _row(DateTime(2025, 12, 25), 19900000),
     ], today: DateTime(2026, 6, 1));
 
-    // nisab was gone on 20-Dec-2025, so haawl restarts from the next rise.
+    // nisab was gone on 21-Dec-2025, so hawl restarts from the next rise.
     expect(result.nisabReachedOn, DateTime(2025, 12, 25));
     expect(result.dueDate, DateTime(2026, 12, 14));
     expect(result.isPendingYear, isTrue);
@@ -128,6 +161,8 @@ void main() {
     expect(buckets[ZakatBucket.payable], -1000000);
 
     final result = _evaluate(rows, today: DateTime(2026, 1, 1));
+    expect(result.goldCashNow, 25300000);
+    expect(result.nisabReachedOn, DateTime(2025, 1, 1));
     expect(result.netNow, 36300000);
     expect(result.zakatDue, 907500);
   });

@@ -7,7 +7,7 @@ import '../../../custom_widgets/custom_add_button.dart';
 import '../../../custom_widgets/custom_dialogs.dart';
 import '../../../custom_widgets/custom_widgets.dart';
 import '../../bloc/home_bloc.dart';
-import 'gold_page.dart';
+import 'holdings_page.dart';
 import 'home_page.dart';
 
 class CustomPage extends StatefulWidget {
@@ -18,6 +18,7 @@ class CustomPage extends StatefulWidget {
   final List<List<Color>>? gradientColorsList;
   final HomeBloc homeBloc;
   final void Function(Map<String, dynamic>) onDismissed;
+  final Widget? header;
 
   const CustomPage({
     super.key,
@@ -28,6 +29,7 @@ class CustomPage extends StatefulWidget {
     required this.homeBloc,
     this.gradientColorsList,
     required this.onDismissed,
+    this.header,
   });
 
   @override
@@ -46,24 +48,57 @@ class CustomPageState extends State<CustomPage> {
     return int.tryParse(raw?.toString() ?? '') ?? 0;
   }
 
-  bool _isGold(Map<String, dynamic> item) =>
-      item['holdingType']?.toString() == 'gold';
+  /// Gold and BC each open their own page; the value set there is what savings
+  /// totals up, so the list is reloaded once that page closes.
+  VoidCallback? _onRowTap(Map<String, dynamic> item) {
+    if (widget.title != 'saving') {
+      return () {
+        widget.homeBloc.add(OnChangeExpenseType(expenseType: item["name"]));
+      };
+    }
+    final holdingType = item['holdingType']?.toString() ?? '';
+    if (holdingType != 'gold' && holdingType != 'bc') return null;
+    return () async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              HoldingsPage(initialTab: holdingType == 'bc' ? 1 : 0),
+        ),
+      );
+      widget.homeBloc.add(ShowSavingsAccounts());
+    };
+  }
 
-  /// Several gold holdings are one savings line: this page shows their total
-  /// and the gold page keeps the per-holding detail.
   List<Map<String, dynamic>> _displayList(List<Map<String, dynamic>> list) {
     if (widget.title != 'saving') return list;
-    final gold = list.where(_isGold).toList();
-    if (gold.length < 2) return list;
+    var display = _mergeHoldings(list, 'gold', minRows: 2);
+    display = _mergeHoldings(display, 'bc', minRows: 1);
+    return display;
+  }
 
-    final merged = Map<String, dynamic>.from(gold.first)
-      ..['amount'] = gold.fold(0, (sum, item) => sum + _amountOf(item))
+  List<Map<String, dynamic>> _mergeHoldings(
+    List<Map<String, dynamic>> list,
+    String holdingType, {
+    required int minRows,
+  }) {
+    final holdings = list
+        .where((item) => item['holdingType']?.toString() == holdingType)
+        .toList();
+    if (holdings.isEmpty || holdings.length < minRows) return list;
+
+    final merged = Map<String, dynamic>.from(holdings.first)
+      ..['amount'] = holdings.fold(0, (sum, item) => sum + _amountOf(item))
       ..['id'] = '';
+    if (holdingType == 'bc') {
+      merged['name'] = 'Committee';
+      merged['logo'] = 'assets/images/banks/committee.png';
+    }
 
     final display = <Map<String, dynamic>>[];
     var mergedShown = false;
     for (final item in list) {
-      if (_isGold(item)) {
+      if (item['holdingType']?.toString() == holdingType) {
         if (!mergedShown) {
           display.add(merged);
           mergedShown = true;
@@ -80,24 +115,6 @@ class CustomPageState extends State<CustomPage> {
     if (name == 'Al Meezan' || name == 'Pak Qatar') return false;
     // The Gold row shown before any holding exists is not stored yet.
     return widget.title != 'saving' || _rowId(item).isNotEmpty;
-  }
-
-  /// Gold opens its own page; the value set there is what savings totals up,
-  /// so the list is reloaded once that page closes.
-  VoidCallback? _onRowTap(Map<String, dynamic> item) {
-    if (widget.title != 'saving') {
-      return () {
-        widget.homeBloc.add(OnChangeExpenseType(expenseType: item["name"]));
-      };
-    }
-    if ((item['holdingType']?.toString() ?? '') != 'gold') return null;
-    return () async {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const GoldPage()),
-      );
-      widget.homeBloc.add(ShowSavingsAccounts());
-    };
   }
 
   Future<void> _onCheckInPkr(
@@ -193,7 +210,7 @@ class CustomPageState extends State<CustomPage> {
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.w600,
-                  color: successGreen,
+                  color: amount < 0 ? errorRed : successGreen,
                   fontSize: 14,
                 ),
               ),
@@ -326,6 +343,7 @@ class CustomPageState extends State<CustomPage> {
                             },
                           )
                         : Container(),
+                    if (widget.header != null) widget.header!,
                     BlocBuilder<HomeBloc, HomeState>(
                       bloc: widget.homeBloc,
                       builder: (context, state) {

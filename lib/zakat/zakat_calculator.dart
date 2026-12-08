@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 /// stays unit-testable.
 
 const double goldNisabGrams = 87.48; // 7.5 tola
+const double silverNisabTola = 52.5;
 const int lunarYearDays = 354;
 const double zakatRate = 0.025;
 
@@ -13,6 +14,7 @@ enum ZakatBucket {
   gold,
   currency,
   savings,
+  bc,
   receivable,
   payable,
 }
@@ -23,8 +25,17 @@ const Map<ZakatBucket, String> zakatBucketLabels = {
   ZakatBucket.gold: 'Gold',
   ZakatBucket.currency: 'Foreign currency',
   ZakatBucket.savings: 'Other savings',
+  ZakatBucket.bc: 'BC committees',
   ZakatBucket.receivable: 'Receivables',
   ZakatBucket.payable: 'Payables',
+};
+
+/// Buckets whose combined value starts the hawl against the silver nisab.
+const Set<ZakatBucket> hawlBuckets = {
+  ZakatBucket.cash,
+  ZakatBucket.gold,
+  ZakatBucket.currency,
+  ZakatBucket.savings,
 };
 
 class ZakatRow {
@@ -72,11 +83,16 @@ class BalanceSeries {
 }
 
 class ZakatResult {
-  final double nisabPkr;
+  final double silverNisabPkr;
+  final double goldNisabPkr;
   final Map<ZakatBucket, int> buckets;
   final BalanceSeries series;
 
-  /// First date the wealth reached nisab (haawl start).
+  /// Gold + cash savings only; this series decides the hawl.
+  final BalanceSeries hawlSeries;
+  final int goldCashNow;
+
+  /// First date gold + cash savings reached the silver nisab (hawl start).
   final DateTime? nisabReachedOn;
 
   /// Anniversary of that start: the day zakat becomes due.
@@ -92,9 +108,12 @@ class ZakatResult {
   final DateTime today;
 
   const ZakatResult({
-    required this.nisabPkr,
+    required this.silverNisabPkr,
+    required this.goldNisabPkr,
     required this.buckets,
     required this.series,
+    required this.hawlSeries,
+    required this.goldCashNow,
     required this.nisabReachedOn,
     required this.dueDate,
     required this.lastDueDate,
@@ -106,10 +125,12 @@ class ZakatResult {
     required this.today,
   });
 
-  bool get isObligatory => lastDueDate != null;
+  /// A completed hawl that still clears nisab at the due date.
+  bool get isObligatory => lastDueDate != null && zakatDue > 0;
 
   /// Nisab was reached but the lunar year has not completed yet.
-  bool get isPendingYear => lastDueDate == null && dueDate != null;
+  bool get isPendingYear =>
+      lastDueDate == null && dueDate != null && silverNisabPkr > 0;
 
   int get daysToDue =>
       dueDate == null ? 0 : dueDate!.difference(today).inDays.clamp(0, 100000);
@@ -231,6 +252,39 @@ List<ZakatRow> readZakatRows({
     }).toList(),
     ZakatBucket.savings,
   );
+
+  // A committee contribution is money owed back to you and a payout is money
+  // already taken out, so each movement counts from its own date.
+  for (final row in savingsRows) {
+    if ((row['holdingType']?.toString() ?? '') != 'bc') continue;
+    final entries = row['entries'];
+    if (entries is List && entries.isNotEmpty) {
+      for (final raw in entries) {
+        if (raw is! Map) continue;
+        final date = _parseDate(
+          dateFormat,
+          raw['date']?.toString() ?? '',
+        );
+        if (date == null) continue;
+        final magnitude = _toInt(raw['amount']).abs();
+        if (magnitude == 0) continue;
+        final isPayout = (raw['type']?.toString() ?? '') == 'payout';
+        rows.add(
+          ZakatRow(
+            date: date,
+            amount: isPayout ? -magnitude : magnitude,
+            bucket: ZakatBucket.bc,
+          ),
+        );
+      }
+      continue;
+    }
+    final date = _parseDate(dateFormat, row['date']?.toString() ?? '');
+    final amount = _toInt(row['amount']);
+    if (date == null || amount == 0) continue;
+    rows.add(ZakatRow(date: date, amount: amount, bucket: ZakatBucket.bc));
+  }
+
   addAll(receivableRows, ZakatBucket.receivable, absolute: true);
   addAll(payableRows, ZakatBucket.payable, absolute: true, negate: true);
 
@@ -275,35 +329,44 @@ BalanceSeries buildSeries(List<ZakatEvent> events) {
 ZakatResult computeZakat({
   required List<ZakatRow> rows,
   required double goldRate24kPerGramPkr,
+  required double silverRatePerTolaPkr,
   required DateTime today,
 }) {
-  // Hanafi threshold the app works from: 7.5 tola of 24K gold.
-  final nisab = goldNisabGrams * goldRate24kPerGramPkr;
+  // The silver standard is the lower of the two nisabs, so it is the one used
+  // when gold and cash savings are held together.
+  final silverNisab = silverNisabTola * silverRatePerTolaPkr;
+  final goldNisab = goldNisabGrams * goldRate24kPerGramPkr;
 
   final events = eventsFromRows(rows);
   final series = buildSeries(events);
   final buckets = totalsByBucket(rows);
   final netNow = series.latest;
 
+  final hawlEvents = eventsFromRows(
+    rows.where((row) => hawlBuckets.contains(row.bucket)).toList(),
+  );
+  final hawlSeries = buildSeries(hawlEvents);
+  final goldCashNow = hawlSeries.latest;
+
   DateTime? nisabReachedOn;
   DateTime? dueDate;
-  if (nisab > 0) {
-    for (var i = 0; i < events.length; i++) {
-      final before = i == 0 ? 0 : series.balances[i - 1];
-      final at = series.balances[i];
-      if (at < nisab || before >= nisab) continue;
-      final candidateDue = events[i].date.add(
+  if (silverNisab > 0) {
+    for (var i = 0; i < hawlEvents.length; i++) {
+      final before = i == 0 ? 0 : hawlSeries.balances[i - 1];
+      final at = hawlSeries.balances[i];
+      if (at < silverNisab || before >= silverNisab) continue;
+      final candidateDue = hawlEvents[i].date.add(
         const Duration(days: lunarYearDays),
       );
       if (candidateDue.isAfter(today)) {
-        // Year still running: haawl started, nothing due yet.
-        nisabReachedOn = events[i].date;
+        // Year still running: hawl started, nothing due yet.
+        nisabReachedOn = hawlEvents[i].date;
         dueDate = candidateDue;
         break;
       }
       // Hanafi needs nisab at both ends of the year, not in between.
-      if (series.balanceOn(candidateDue) >= nisab) {
-        nisabReachedOn = events[i].date;
+      if (hawlSeries.balanceOn(candidateDue) >= silverNisab) {
+        nisabReachedOn = hawlEvents[i].date;
         dueDate = candidateDue;
         break;
       }
@@ -314,26 +377,31 @@ ZakatResult computeZakat({
   var completedYears = 0;
   var balanceOnDueDate = 0;
   var zakatDue = 0;
-  if (dueDate != null && !dueDate.isAfter(today) && nisab > 0) {
+  if (dueDate != null && !dueDate.isAfter(today) && silverNisab > 0) {
     var anniversary = dueDate;
     while (true) {
       final next = anniversary.add(const Duration(days: lunarYearDays));
-      if (next.isAfter(today) || series.balanceOn(next) < nisab) break;
+      if (next.isAfter(today) || hawlSeries.balanceOn(next) < silverNisab) {
+        break;
+      }
       anniversary = next;
       completedYears++;
     }
     lastDueDate = anniversary;
     completedYears++;
     balanceOnDueDate = series.balanceOn(anniversary);
-    if (balanceOnDueDate >= nisab) {
+    if (balanceOnDueDate >= silverNisab) {
       zakatDue = (balanceOnDueDate * zakatRate).round();
     }
   }
 
   return ZakatResult(
-    nisabPkr: nisab,
+    silverNisabPkr: silverNisab,
+    goldNisabPkr: goldNisab,
     buckets: buckets,
     series: series,
+    hawlSeries: hawlSeries,
+    goldCashNow: goldCashNow,
     nisabReachedOn: nisabReachedOn,
     dueDate: dueDate,
     lastDueDate: lastDueDate,

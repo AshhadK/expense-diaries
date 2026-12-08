@@ -3,12 +3,15 @@ import 'package:flutter_expense_app/user_authentication/ui/login.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'constants/constants.dart';
+import 'firebase_options.dart';
 import 'notifications/notification_service.dart';
 import 'sync/firebase_auto_sync_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   await NotificationService.instance.initialize();
   await NotificationService.instance.showWelcomeOnce();
   await FirebaseAutoSyncService.instance.initialize();

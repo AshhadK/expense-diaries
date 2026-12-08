@@ -18,12 +18,6 @@ class GoldPage extends StatefulWidget {
 class _GoldPageState extends State<GoldPage> {
   final HomeBloc homeBloc = HomeBloc();
 
-  bool _rateLoading = false;
-  String _rateNote = '';
-
-  static final NumberFormat _money = NumberFormat('#,##0');
-  static final NumberFormat _grams = NumberFormat('#,##0.###');
-
   @override
   void initState() {
     super.initState();
@@ -35,6 +29,45 @@ class _GoldPageState extends State<GoldPage> {
     homeBloc.close();
     super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text(
+          "Gold".toUpperCase(),
+          style: TextStyle(
+            color: primaryColor,
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w900,
+            fontSize: 20,
+          ),
+        ),
+      ),
+      body: GoldHoldingView(homeBloc: homeBloc),
+    );
+  }
+}
+
+/// Shared by the standalone page and the Gold tab of [HoldingsPage].
+class GoldHoldingView extends StatefulWidget {
+  final HomeBloc homeBloc;
+
+  const GoldHoldingView({super.key, required this.homeBloc});
+
+  @override
+  State<GoldHoldingView> createState() => _GoldHoldingViewState();
+}
+
+class _GoldHoldingViewState extends State<GoldHoldingView> {
+  HomeBloc get homeBloc => widget.homeBloc;
+
+  bool _rateLoading = false;
+  String _rateNote = '';
+
+  static final NumberFormat _money = NumberFormat('#,##0');
+  static final NumberFormat _grams = NumberFormat('#,##0.###');
 
   static double _num(dynamic raw) => raw is num
       ? raw.toDouble()
@@ -459,22 +492,9 @@ class _GoldPageState extends State<GoldPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          "Gold".toUpperCase(),
-          style: TextStyle(
-            color: primaryColor,
-            fontFamily: 'Poppins',
-            fontWeight: FontWeight.w900,
-            fontSize: 20,
-          ),
-        ),
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
+    return Stack(
+      children: [
+        SingleChildScrollView(
             child: BlocBuilder<HomeBloc, HomeState>(
               bloc: homeBloc,
               builder: (context, state) {
@@ -535,7 +555,6 @@ class _GoldPageState extends State<GoldPage> {
           ),
           if (_rateLoading) const _RateLoadingOverlay(),
         ],
-      ),
     );
   }
 }

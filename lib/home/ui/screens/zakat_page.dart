@@ -22,6 +22,7 @@ class _ZakatPageState extends State<ZakatPage> {
   static final NumberFormat _money = NumberFormat('#,##0');
 
   double _goldRate = 0; // 24K, Rs per gram
+  double _silverRate = 0; // Rs per tola
   String _ratesAt = '';
   bool _fetchingRates = false;
 
@@ -49,18 +50,29 @@ class _ZakatPageState extends State<ZakatPage> {
     if (!mounted) return;
     setState(() {
       _goldRate = prefs.getDouble(_key('gold_rate_', uuid)) ?? 0;
+      _silverRate = prefs.getDouble(_key('silver_rate_', uuid)) ?? 0;
       _ratesAt = prefs.getString(_key('rates_at_', uuid)) ?? '';
     });
   }
 
-  Future<void> _saveRates({required double gold, required String stamp}) async {
+  Future<void> _saveRates({
+    double? gold,
+    double? silver,
+    required String stamp,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final uuid = prefs.getString('token') ?? '';
-    await prefs.setDouble(_key('gold_rate_', uuid), gold);
+    if (gold != null) {
+      await prefs.setDouble(_key('gold_rate_', uuid), gold);
+    }
+    if (silver != null) {
+      await prefs.setDouble(_key('silver_rate_', uuid), silver);
+    }
     await prefs.setString(_key('rates_at_', uuid), stamp);
     if (!mounted) return;
     setState(() {
-      _goldRate = gold;
+      if (gold != null) _goldRate = gold;
+      if (silver != null) _silverRate = silver;
       _ratesAt = stamp;
     });
   }
@@ -70,20 +82,36 @@ class _ZakatPageState extends State<ZakatPage> {
     if (_fetchingRates) return;
     setState(() => _fetchingRates = true);
 
-    final gold = await GoldRateService.fetchRupeesPer24kGram();
+    final rates = await GoldRateService.fetchMetalRates();
     if (!mounted) return;
     setState(() => _fetchingRates = false);
-    if (gold == null) {
+    if (rates == null) {
       _showMessage(
-        'Pakistan gold rate not fetched. Enter it manually.',
+        'Pakistan rates not fetched. Enter them manually.',
+        errorRed,
+      );
+      return;
+    }
+
+    final gold = rates.goldPer24kGram;
+    final silver = rates.silverPerTola;
+    if (gold == null && silver == null) {
+      _showMessage(
+        'Pakistan rates not fetched. Enter them manually.',
         errorRed,
       );
       return;
     }
 
     final stamp = DateFormat('dd-MMMM-yyyy hh:mm a').format(DateTime.now());
-    await _saveRates(gold: gold, stamp: stamp);
-    _showMessage('Rate updated', successGreen);
+    await _saveRates(gold: gold, silver: silver, stamp: stamp);
+    if (gold == null) {
+      _showMessage('Silver updated. Gold rate not found.', errorRed);
+    } else if (silver == null) {
+      _showMessage('Gold updated. Silver rate not found.', errorRed);
+    } else {
+      _showMessage('Rates updated', successGreen);
+    }
   }
 
   void _showMessage(String text, Color color) {
@@ -95,14 +123,16 @@ class _ZakatPageState extends State<ZakatPage> {
     );
   }
 
-  Future<void> _editGoldRate() async {
-    final controller = TextEditingController(
-      text: _goldRate.toStringAsFixed(0),
-    );
+  Future<void> _editRate({
+    required String title,
+    required double current,
+    required Future<void> Function(double value, String stamp) save,
+  }) async {
+    final controller = TextEditingController(text: current.toStringAsFixed(0));
     final saved = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('24K Gold, Rs per gram'),
+        title: Text(title),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.number,
@@ -130,8 +160,20 @@ class _ZakatPageState extends State<ZakatPage> {
     );
     controller.dispose();
     if (saved == null || saved <= 0) return;
-    await _saveRates(gold: saved, stamp: 'manual');
+    await save(saved, 'manual');
   }
+
+  Future<void> _editGoldRate() => _editRate(
+    title: '24K Gold, Rs per gram',
+    current: _goldRate,
+    save: (value, stamp) => _saveRates(gold: value, stamp: stamp),
+  );
+
+  Future<void> _editSilverRate() => _editRate(
+    title: 'Silver, Rs per tola',
+    current: _silverRate,
+    save: (value, stamp) => _saveRates(silver: value, stamp: stamp),
+  );
 
   static String _rs(int amount) => "Rs. ${_money.format(amount)}";
 
@@ -145,9 +187,12 @@ class _ZakatPageState extends State<ZakatPage> {
   ZakatResult _zakatFor(HomeState state) {
     final key = _signature(state);
     final cached = _cachedResult;
+    final now = DateTime.now();
     if (cached != null &&
         _cachedKey == key &&
-        cached.today.day == DateTime.now().day) {
+        cached.today.year == now.year &&
+        cached.today.month == now.month &&
+        cached.today.day == now.day) {
       return cached;
     }
     final rows = readZakatRows(
@@ -161,7 +206,8 @@ class _ZakatPageState extends State<ZakatPage> {
     final result = computeZakat(
       rows: rows,
       goldRate24kPerGramPkr: _goldRate,
-      today: DateTime.now(),
+      silverRatePerTolaPkr: _silverRate,
+      today: now,
     );
     _cachedResult = result;
     _cachedKey = key;
@@ -182,7 +228,7 @@ class _ZakatPageState extends State<ZakatPage> {
         '${state.savingsList.length}:${sum(state.savingsList)}|'
         '${state.accountsReceivable.length}:${sum(state.accountsReceivable)}|'
         '${state.accountsPayable.length}:${sum(state.accountsPayable)}|'
-        '$_goldRate';
+        '$_goldRate|$_silverRate';
   }
 
   Widget _infoRow(
@@ -263,6 +309,14 @@ class _ZakatPageState extends State<ZakatPage> {
                 color: _goldRate > 0 ? null : errorRed,
               ),
             ),
+            InkWell(
+              onTap: _editSilverRate,
+              child: _infoRow(
+                'Silver / tola',
+                _silverRate > 0 ? _rs2(_silverRate) : 'set rate',
+                color: _silverRate > 0 ? null : errorRed,
+              ),
+            ),
             if (_ratesAt.isNotEmpty)
               Align(
                 alignment: Alignment.centerLeft,
@@ -273,9 +327,14 @@ class _ZakatPageState extends State<ZakatPage> {
               ),
             const Divider(height: 18),
             _infoRow(
-              'Nisab (87.48 g gold)',
-              result.nisabPkr > 0 ? _rs2(result.nisabPkr) : '—',
+              'Nisab (52.5 tola silver)',
+              result.silverNisabPkr > 0 ? _rs2(result.silverNisabPkr) : '—',
               bold: true,
+            ),
+            _infoRow(
+              'Gold nisab (7.5 tola)',
+              result.goldNisabPkr > 0 ? _rs2(result.goldNisabPkr) : '—',
+              color: Colors.black45,
             ),
           ],
         ),
@@ -284,6 +343,15 @@ class _ZakatPageState extends State<ZakatPage> {
   }
 
   Widget _haawlCard(ZakatResult result) {
+    final nisabSet = result.silverNisabPkr > 0;
+    final status = !nisabSet
+        ? 'Nisab not set'
+        : result.isObligatory
+        ? 'Zakat due'
+        : result.isPendingYear
+        ? 'Holding period in progress'
+        : 'Below nisab';
+
     return BoxShadowWidget(
       boxShadowChild: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -291,11 +359,7 @@ class _ZakatPageState extends State<ZakatPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              result.isObligatory
-                  ? 'Zakat payable'
-                  : result.isPendingYear
-                  ? 'Zakat year running'
-                  : 'Below nisab',
+              status,
               style: TextStyle(
                 fontSize: 13,
                 color: result.isObligatory ? successGreen : Colors.black54,
@@ -316,7 +380,8 @@ class _ZakatPageState extends State<ZakatPage> {
               ),
             ),
             const Divider(height: 22),
-            _infoRow('Nisab complete on', _date(result.nisabReachedOn)),
+            _infoRow('Gold + cash savings', _rs(result.goldCashNow)),
+            _infoRow('Nisab reached on', _date(result.nisabReachedOn)),
             _infoRow('Zakat due on', _date(result.dueDate)),
             if (result.isPendingYear)
               _infoRow('Days left', '${result.daysToDue}'),
@@ -341,6 +406,7 @@ class _ZakatPageState extends State<ZakatPage> {
       ZakatBucket.gold,
       ZakatBucket.currency,
       ZakatBucket.savings,
+      ZakatBucket.bc,
       ZakatBucket.receivable,
     ];
 
@@ -377,9 +443,12 @@ class _ZakatPageState extends State<ZakatPage> {
             _infoRow('2.5% of net', _rs(result.zakatOnCurrentWealth)),
             const SizedBox(height: 4),
             const Text(
-              'Gold and foreign currency are valued at the current rate for the '
-              'whole year. Third-party money and your own house, car, clothes '
-              'and tools are not counted.',
+              'The hawl starts when gold + cash savings first reach the silver '
+              'nisab. Gold and foreign currency are valued at the current rate '
+              'for the whole year. Committee money counts as money owed to you '
+              'before your turn, and as money already received after the '
+              'payout. Third-party money and your own house, car, clothes and '
+              'tools are not counted.',
               style: TextStyle(fontSize: 10, color: Colors.black45),
             ),
           ],
@@ -407,7 +476,7 @@ class _ZakatPageState extends State<ZakatPage> {
         bloc: homeBloc,
         builder: (context, state) {
           final result = _zakatFor(state);
-          final needsRate = _goldRate <= 0;
+          final needsRate = _goldRate <= 0 || _silverRate <= 0;
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
             child: Column(
@@ -424,7 +493,7 @@ class _ZakatPageState extends State<ZakatPage> {
                           vertical: 10,
                         ),
                         child: Text(
-                          'Set the gold rate to work out nisab.',
+                          'Set the gold and silver rates to work out nisab.',
                           style: TextStyle(color: Colors.white, fontSize: 12),
                         ),
                       ),

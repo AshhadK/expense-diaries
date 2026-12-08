@@ -6,6 +6,7 @@ import '../../custom_widgets/custom_button.dart';
 import '../../custom_widgets/custom_input.dart';
 import '../../custom_widgets/custom_logo_widget.dart';
 import '../../custom_widgets/custom_switch.dart';
+import '../../demo/demo_mode.dart';
 import '../../home/ui/screens/home_page.dart';
 import '../bloc/user_auth_bloc.dart';
 import 'signup.dart';
@@ -26,6 +27,7 @@ class _UserAuthState extends State<Login> {
   final FocusNode passwordFocusNode = FocusNode();
   final TextEditingController _controllerEmail = TextEditingController();
   final TextEditingController _controllerPassword = TextEditingController();
+  bool _demoLoading = false;
 
   // List to hold all users fetched from Firestore (after deduplication)
   List<Map<String, dynamic>> allUsers = [];
@@ -92,6 +94,33 @@ class _UserAuthState extends State<Login> {
     });
   }
 
+  Future<void> _openDemo() async {
+    if (_demoLoading) return;
+    setState(() => _demoLoading = true);
+    try {
+      await ensureDemoAccount();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', demoAccountToken);
+      await prefs.setString('current_email', demoAccountEmail);
+      await prefs.setString('current_fullName', demoAccountName);
+      await prefs.setBool('savedAndAuth', false);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const HomePage()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _demoLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: errorRed,
+          content: Text('Could not prepare the demo: $e'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Size screenSize = MediaQuery.of(context).size;
@@ -100,6 +129,7 @@ class _UserAuthState extends State<Login> {
         bloc: userAuthBloc,
         builder: (context, state) {
           final isBusy =
+              _demoLoading ||
               state.status == 'loading' ||
               state.status == 'authenticating' ||
               (state.status == 'success' && state.token.isNotEmpty);
@@ -268,7 +298,49 @@ class _UserAuthState extends State<Login> {
                   ],
                 ),
               ),
-              if (isBusy) LoginLoadingOverlay(message: state.message),
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 12,
+                right: 18,
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _demoLoading ? null : _openDemo,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.play_circle_outline,
+                            color: white,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            "Demo",
+                            style: TextStyle(
+                              color: white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (isBusy)
+                LoginLoadingOverlay(
+                  message: _demoLoading
+                      ? 'Preparing demo data...'
+                      : state.message,
+                ),
             ],
           );
         },

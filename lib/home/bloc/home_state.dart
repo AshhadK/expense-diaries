@@ -172,7 +172,7 @@ class HomeState {
         "asset_name": '',
         "page": InvestmentsPage(),
       },
-      {"image_text": 'savings', "asset_name": '', "page": SavingsPage()},
+      {"image_text": "savings", "asset_name": '', "page": SavingsPage()},
       {"image_text": "zakat", "asset_name": '', "page": ZakatPage()},
       {
         "image_text": "statements",
@@ -230,6 +230,14 @@ class HomeState {
       {"name": "Miscellaneous", "logo": "assets/images/expenses/misc.png"},
       {"name": "Sadqa", "logo": "assets/images/expenses/sadqa.png"},
       {"name": "Apparel", "logo": "assets/images/expenses/apparel.png"},
+      {
+        "name": "Wedding Expense",
+        "logo": "assets/images/expenses/wedding-expense.png",
+      },
+      {
+        "name": "Room Renovation",
+        "logo": "assets/images/expenses/room-renovation.png",
+      },
       {"name": "Loan", "logo": "assets/images/expenses/loans.png"},
     ],
     this.gradientColorsList = const [

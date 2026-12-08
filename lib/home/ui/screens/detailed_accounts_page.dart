@@ -258,6 +258,7 @@ class _DetailedAccountsPageState extends State<DetailedAccountsPage> {
       if (title == 'Recovered') continue;
       final category = (tx['category']?.toString() ?? '').toLowerCase();
       if (category == 'loan') continue;
+      if (category == 'bc') continue;
 
       final dateString = tx['date']?.toString() ?? '';
       final timeString = tx['time']?.toString() ?? '';

@@ -250,6 +250,72 @@ class UpdateAllGoldRates extends HomeEvent {
   UpdateAllGoldRates({required this.rupeesPer24kGram, required this.fetchedAt});
 }
 
+class CreateCommittee extends HomeEvent {
+  final String name;
+  final int monthlyAmount;
+  final int totalMonths;
+  final int payoutMonth;
+  final String startDate;
+
+  CreateCommittee({
+    required this.name,
+    required this.monthlyAmount,
+    required this.totalMonths,
+    required this.payoutMonth,
+    required this.startDate,
+  });
+}
+
+class UpdateCommitteePlan extends HomeEvent {
+  final String savingsId;
+  final String name;
+  final int monthlyAmount;
+  final int totalMonths;
+  final int payoutMonth;
+  final String startDate;
+
+  UpdateCommitteePlan({
+    required this.savingsId,
+    required this.name,
+    required this.monthlyAmount,
+    required this.totalMonths,
+    required this.payoutMonth,
+    required this.startDate,
+  });
+}
+
+class AddCommitteeContribution extends HomeEvent {
+  final String savingsId;
+  final int amount;
+  final String accountName;
+  final String accountLogo;
+  final String date;
+
+  AddCommitteeContribution({
+    required this.savingsId,
+    required this.amount,
+    required this.accountName,
+    required this.accountLogo,
+    required this.date,
+  });
+}
+
+class AddCommitteePayout extends HomeEvent {
+  final String savingsId;
+  final int amount;
+  final String accountName;
+  final String accountLogo;
+  final String date;
+
+  AddCommitteePayout({
+    required this.savingsId,
+    required this.amount,
+    required this.accountName,
+    required this.accountLogo,
+    required this.date,
+  });
+}
+
 class WithdrawFromSavings extends HomeEvent {
   final Map<String, dynamic> savingsAccount;
   final int amount;

@@ -23,6 +23,7 @@ void main() {
       'token': 'test-user',
       ..._flags,
       'zakat_gold_rate_test-user': 36000.0,
+      'zakat_silver_rate_test-user': 6000.0,
       'account_keytest-user': jsonEncode([
         {
           'name': 'Cash',
@@ -67,13 +68,22 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ZakatPage()));
     await tester.pumpAndSettle(const Duration(milliseconds: 800));
 
-    // Cash 8,000,000 + gold 100g 24K at 36,000/g - payable 500,000
+    // Cash 8,000,000 + gold 100g 24K at 36,000/g - payable 500,000.
+    // Silver nisab: 52.5 tola x 6,000 = 315,000.
     expect(find.text('Rs. 8,000,000'), findsWidgets);
+    expect(find.text('Rs. 11,600,000'), findsWidgets);
     expect(find.text('Rs. 11,100,000'), findsWidgets);
-    expect(find.text('Zakat payable'), findsOneWidget);
+    expect(find.text('Zakat due'), findsOneWidget);
     expect(find.text('Rs. 277,500'), findsWidgets);
+    expect(find.text('Rs. 315,000'), findsWidgets);
     expect(find.text('Rs. 3,149,280'), findsWidgets);
     expect(find.text('24K gold / gram'), findsOneWidget);
+    expect(find.text('Silver / tola'), findsOneWidget);
+    expect(find.text('Nisab (52.5 tola silver)'), findsOneWidget);
+    expect(find.text('Gold nisab (7.5 tola)'), findsOneWidget);
+    expect(find.text('Gold + cash savings'), findsOneWidget);
+    expect(find.text('Nisab reached on'), findsOneWidget);
+    expect(find.text('Zakat due on'), findsOneWidget);
 
     // Let the auto-sync debounce timer that storeList leaves behind fire.
     await tester.pump(const Duration(seconds: 3));
@@ -96,7 +106,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ZakatPage()));
     await tester.pumpAndSettle(const Duration(milliseconds: 800));
 
-    expect(find.text('Set the gold rate to work out nisab.'), findsOneWidget);
-    expect(find.text('Below nisab'), findsOneWidget);
+    expect(
+      find.text('Set the gold and silver rates to work out nisab.'),
+      findsOneWidget,
+    );
+    expect(find.text('Nisab not set'), findsOneWidget);
   });
 }

@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../constants/constants.dart';
+import '../../../user_authentication/password_hash.dart';
 import '../../../user_authentication/ui/login.dart';
 import '../../bloc/home_bloc.dart';
 import 'home_page.dart';
@@ -102,8 +103,7 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    final existingPassword = userList[index]['password']?.toString() ?? '';
-    if (existingPassword != currentPassword) {
+    if (!passwordMatches(userList[index], currentPassword)) {
       messenger.showSnackBar(
         SnackBar(
           backgroundColor: errorRed,
@@ -122,7 +122,12 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    userList[index]['password'] = newPassword;
+    final salt = generatePasswordSalt();
+    final passwordHash = hashPassword(newPassword, salt);
+    userList[index]
+      ..['salt'] = salt
+      ..['passwordHash'] = passwordHash
+      ..remove('password');
     await storeList(userList, "key-user-credentials");
     await _loadCurrentUser();
 
@@ -134,7 +139,9 @@ class _ProfilePageState extends State<ProfilePage> {
           .get();
       for (final doc in snap.docs) {
         await doc.reference.set({
-          'password': newPassword,
+          'salt': salt,
+          'passwordHash': passwordHash,
+          'password': FieldValue.delete(),
         }, SetOptions(merge: true));
       }
     } catch (_) {}

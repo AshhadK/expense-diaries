@@ -12,8 +12,14 @@ import '../home/bloc/home_bloc.dart';
 class IconRowWidget extends StatelessWidget {
   final HomeBloc homeBloc;
   final List<Map<String, dynamic>> icons;
+  final Map<String, GlobalKey> iconKeys;
 
-  const IconRowWidget({super.key, required this.homeBloc, required this.icons});
+  const IconRowWidget({
+    super.key,
+    required this.homeBloc,
+    required this.icons,
+    this.iconKeys = const {},
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +36,17 @@ class IconRowWidget extends StatelessWidget {
                   (columnIndex) {
                     final iconIndex = rowIndex * 4 + columnIndex;
                     if (iconIndex < icons.length) {
+                      final iconText =
+                          icons[iconIndex]['image_text'].toString();
                       return IconWidget(
+                        key: iconKeys[iconText.toLowerCase().replaceAll(
+                          ' ',
+                          '_',
+                        )],
                         homeBloc: homeBloc,
                         page: icons[iconIndex]["page"],
                         imageAsset: icons[iconIndex]['asset_name'],
-                        imageText: icons[iconIndex]["image_text"],
+                        imageText: iconText,
                         iconCount: icons.length,
                       );
                     } else {

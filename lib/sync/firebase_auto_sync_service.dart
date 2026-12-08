@@ -8,6 +8,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../demo/demo_mode.dart';
+
 class FirebaseAutoSyncService {
   FirebaseAutoSyncService._();
 
@@ -38,6 +40,7 @@ class FirebaseAutoSyncService {
   Future<void> markDirty({required String uuid, required String key}) async {
     final userId = uuid.trim();
     if (userId.isEmpty) return;
+    if (isDemoAccount(userId)) return;
 
     final prefs = await SharedPreferences.getInstance();
     final dirtyKey = '$_dirtyPrefix$userId';
@@ -127,6 +130,7 @@ class FirebaseAutoSyncService {
   Future<void> restoreIfNeeded({required String uuid}) async {
     final userId = uuid.trim();
     if (userId.isEmpty) return;
+    if (isDemoAccount(userId)) return;
 
     final prefs = await SharedPreferences.getInstance();
     final doneKey = '$_restoreDonePrefix$userId';

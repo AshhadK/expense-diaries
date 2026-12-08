@@ -1,4 +1,4 @@
-package com.example.flutter_expense_app
+package com.expense.diaries.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

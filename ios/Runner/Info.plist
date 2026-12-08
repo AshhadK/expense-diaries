@@ -5,7 +5,17 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Flutter Expense App</string>
+	<string>Expense Diaries</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Expense Diaries uses the camera to scan payment cards and set your profile picture.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Expense Diaries needs access to your photos to scan payment cards and set your profile picture.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Expense Diaries uses Face ID to verify it's you before showing your data.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

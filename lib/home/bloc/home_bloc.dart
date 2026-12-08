@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:bloc/bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../auth/auth.dart';
@@ -19,6 +20,7 @@ import '../ui/screens/statement_page.dart';
 import '../ui/screens/search_page.dart';
 import '../ui/screens/detailed_accounts_page.dart';
 import '../../sync/firebase_auto_sync_service.dart';
+import '../../demo/demo_mode.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -87,6 +89,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<CreateGoldHolding>(_createGoldHolding);
     on<UpdateGoldHolding>(_updateGoldHolding);
     on<UpdateAllGoldRates>(_updateAllGoldRates);
+    on<CreateCommittee>(_createCommittee);
+    on<UpdateCommitteePlan>(_updateCommitteePlan);
+    on<AddCommitteeContribution>(_committeeContribution);
+    on<AddCommitteePayout>(_committeePayout);
     on<WithdrawFromSavings>(_withdrawFromSavings);
 
     // filtered list
@@ -399,6 +405,179 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     add(CalculateSavingsBalance());
   }
 
+  /// Committee ledger entries are stored positive with their direction in
+  /// `type`; the row's `amount` is the net cash still tied up in the pot.
+  int _committeeEntryValue(Map<String, dynamic> entry) {
+    final magnitude = _mapInt(entry, 'amount').abs();
+    return _mapString(entry, 'type') == 'payout' ? -magnitude : magnitude;
+  }
+
+  Future<void> _saveCommittees(
+    List<Map<String, dynamic>> updated,
+    Emitter<HomeState> emit,
+  ) async {
+    final unique = removeDuplicates(updated);
+    await storeList(unique, 'savings_key_${state.uuid}');
+    emit(state.copyWith(savingsList: unique));
+    add(CalculateSavingsBalance());
+  }
+
+  /// The committee page can open before the home load finishes, so the stored
+  /// list is the source of truth and state is only a fallback.
+  Future<List<Map<String, dynamic>>> _savingsBase() async {
+    final stored = await retrieveList('savings_key_${state.uuid}');
+    return stored.isNotEmpty ? stored : state.savingsList;
+  }
+
+  Future<void> _createCommittee(
+    CreateCommittee event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final name = event.name.trim();
+    if (name.isEmpty || event.monthlyAmount <= 0 || event.totalMonths <= 0) {
+      return;
+    }
+    if (event.payoutMonth < 1 || event.payoutMonth > event.totalMonths) return;
+
+    final now = DateTime.now();
+    final committee =
+        <String, dynamic>{
+          'id': now.microsecondsSinceEpoch.toString(),
+          'name': name,
+          'logo': 'assets/images/banks/committee.png',
+          'title': name,
+          'holdingType': 'bc',
+          'monthlyAmount': event.monthlyAmount,
+          'totalMonths': event.totalMonths,
+          'payoutMonth': event.payoutMonth,
+          'startDate': event.startDate,
+          'amount': 0,
+          'entries': <Map<String, dynamic>>[],
+          'date': DateFormat('dd-MMMM-yyyy').format(now),
+          'time': DateFormat('hh:mm a').format(now),
+        };
+
+    await _saveCommittees([...await _savingsBase(), committee], emit);
+  }
+
+  Future<void> _updateCommitteePlan(
+    UpdateCommitteePlan event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (state.uuid.isEmpty) return;
+    final name = event.name.trim();
+    if (name.isEmpty || event.monthlyAmount <= 0 || event.totalMonths <= 0) {
+      return;
+    }
+    if (event.payoutMonth < 1 || event.payoutMonth > event.totalMonths) return;
+
+    final updated = List<Map<String, dynamic>>.from(await _savingsBase());
+    final index = updated.indexWhere(
+      (item) =>
+          _mapString(item, 'id') == event.savingsId &&
+          _mapString(item, 'holdingType') == 'bc',
+    );
+    if (index == -1) return;
+
+    final committee = Map<String, dynamic>.from(updated[index])
+      ..['name'] = name
+      ..['title'] = name
+      ..['monthlyAmount'] = event.monthlyAmount
+      ..['totalMonths'] = event.totalMonths
+      ..['payoutMonth'] = event.payoutMonth
+      ..['startDate'] = event.startDate;
+    updated[index] = committee;
+
+    await _saveCommittees(updated, emit);
+  }
+
+  Future<void> _recordCommitteeEntry(
+    Emitter<HomeState> emit, {
+    required String savingsId,
+    required int amount,
+    required String accountName,
+    required String accountLogo,
+    required String date,
+    required bool payout,
+  }) async {
+    if (state.uuid.isEmpty || amount <= 0 || accountName.isEmpty) return;
+
+    final updated = List<Map<String, dynamic>>.from(await _savingsBase());
+    final index = updated.indexWhere(
+      (item) =>
+          _mapString(item, 'id') == savingsId &&
+          _mapString(item, 'holdingType') == 'bc',
+    );
+    if (index == -1) return;
+
+    final committee = Map<String, dynamic>.from(updated[index]);
+    final entries = <Map<String, dynamic>>[
+      for (final entry in (committee['entries'] as List? ?? const []))
+        if (entry is Map) Map<String, dynamic>.from(entry),
+    ];
+    final now = DateTime.now();
+    final stamp = date.trim().isEmpty
+        ? DateFormat('dd-MMMM-yyyy').format(now)
+        : date.trim();
+
+    entries.add({
+      'type': payout ? 'payout' : 'contribution',
+      'amount': amount,
+      'date': stamp,
+      'account': accountName,
+    });
+    committee['entries'] = entries;
+    committee['amount'] = entries.fold<int>(
+      0,
+      (total, entry) => total + _committeeEntryValue(entry),
+    );
+    updated[index] = committee;
+
+    await _saveCommittees(updated, emit);
+
+    add(
+      AddAccountEvent(
+        account: {
+          'name': accountName,
+          'logo': accountLogo,
+          'title':
+              '${payout ? 'BC payout' : 'BC'} - ${_mapString(committee, 'name')}',
+          'amount': payout ? amount : -amount,
+          'category': 'bc',
+          'date': stamp,
+          'time': DateFormat('hh:mm a').format(now),
+        },
+      ),
+    );
+  }
+
+  Future<void> _committeeContribution(
+    AddCommitteeContribution event,
+    Emitter<HomeState> emit,
+  ) => _recordCommitteeEntry(
+    emit,
+    savingsId: event.savingsId,
+    amount: event.amount,
+    accountName: event.accountName,
+    accountLogo: event.accountLogo,
+    date: event.date,
+    payout: false,
+  );
+
+  Future<void> _committeePayout(
+    AddCommitteePayout event,
+    Emitter<HomeState> emit,
+  ) => _recordCommitteeEntry(
+    emit,
+    savingsId: event.savingsId,
+    amount: event.amount,
+    accountName: event.accountName,
+    accountLogo: event.accountLogo,
+    date: event.date,
+    payout: true,
+  );
+
   String _string(dynamic value, {String fallback = ''}) {
     if (value == null) return fallback;
     final s = value.toString();
@@ -604,6 +783,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           category == 'third party' ||
           category == 'thirdparty' ||
           category == 'loan' ||
+          category == 'bc' ||
           category == 'payable' ||
           category == 'receivable') {
         continue;
@@ -1306,7 +1486,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
       const String recoveryKey = 'recovery_bahl_almeezan_60000_20260922_v2';
       final bool recoveryDone = prefs.getBool(recoveryKey) ?? false;
-      if (!recoveryDone && token.isNotEmpty) {
+      if (!recoveryDone && token.isNotEmpty && !isDemoAccount(token)) {
         final List<Map<String, dynamic>> accounts = await retrieveList(
           'account_key$token',
         );
@@ -1386,7 +1566,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // One-off: payables booked before delete could reverse them left
       // Rs. 10,500 sitting in Bank Al Habib.
       const String payableCorrectionKey = 'correction_bahl_payables_10500';
-      if (token.isNotEmpty && !(prefs.getBool(payableCorrectionKey) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(payableCorrectionKey) ?? false)) {
         final accountRows = await retrieveList('account_key$token');
         final payableRows = await retrieveList('payable_key$token');
 
@@ -1450,7 +1632,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // happened, so remove the phantom pair instead. Self-verifies: Bank Al
       // Habib must equal 4,900 afterwards, otherwise the change is reverted.
       const String recoveryPairKey = 'correction_bahl_recovery_60000_20261015';
-      if (token.isNotEmpty && !(prefs.getBool(recoveryPairKey) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(recoveryPairKey) ?? false)) {
         final accountRows = await retrieveList('account_key$token');
         const invNames = {'Al Meezan', 'Pak Qatar'};
 
@@ -1519,7 +1703,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // investment partner) and surfaces its outcome as a message instead of
       // only a log. Bank Al Habib must equal 4,900 afterwards, else revert.
       const String phantomKey = 'correction_bahl_phantom_60000_20261015_v3';
-      if (token.isNotEmpty && !(prefs.getBool(phantomKey) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(phantomKey) ?? false)) {
         final accountRows = await retrieveList('account_key$token');
         const invNames = {'Al Meezan', 'Pak Qatar'};
         final bahlBefore = _balanceForAccountInList(
@@ -1601,7 +1787,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // on the day alone — stricter, so fewer rows qualify — and self-verifies
       // by delta: the balance must rise by exactly 60,000, else revert.
       const String phantomV4Key = 'correction_bahl_phantom_60000_20261015_v4';
-      if (token.isNotEmpty && !(prefs.getBool(phantomV4Key) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(phantomV4Key) ?? false)) {
         final accountRows = await retrieveList('account_key$token');
         const invNames = {'Al Meezan', 'Pak Qatar'};
         final bahlBefore = _balanceForAccountInList(
@@ -1687,7 +1875,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // may move, otherwise the list is restored. v5's same-day rule never
       // matched this pair, so it is replaced rather than extended.
       const String pakQatarKey = 'correction_pakqatar_inout_10000_v6';
-      if (token.isNotEmpty && !(prefs.getBool(pakQatarKey) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(pakQatarKey) ?? false)) {
         const String fund = 'Pak Qatar';
         const String source = 'Bank Al Habib';
         const int slip = 10000;
@@ -1847,7 +2037,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       // row carries no booking account, which is how the ledger marks an entry
       // that never moved money, so deleting it later reverses nothing.
       const String momPayableKey = 'correction_mom_payable_16000';
-      if (token.isNotEmpty && !(prefs.getBool(momPayableKey) ?? false)) {
+      if (token.isNotEmpty &&
+          !isDemoAccount(token) &&
+          !(prefs.getBool(momPayableKey) ?? false)) {
         final payableRows = await retrieveList('payable_key$token');
         final alreadyBooked = payableRows.any(
           (payable) =>
@@ -1883,6 +2075,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> _startBackgroundRestore(String token) async {
+    if (isDemoAccount(token)) return;
     try {
       await FirebaseAutoSyncService.instance.restoreIfNeeded(uuid: token);
     } catch (_) {}
@@ -2234,12 +2427,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
 
     final updatedSavings = List<Map<String, dynamic>>.from(state.savingsList);
-    final int index = updatedSavings.indexWhere(
-      (item) =>
-          _mapString(item, 'name') == _mapString(event.account, 'name') &&
-          _mapInt(item, 'amount') == _mapInt(event.account, 'amount') &&
-          _mapString(item, 'logo') == _mapString(event.account, 'logo'),
-    );
+    final accountId = _mapString(event.account, 'id');
+    final int index = accountId.isNotEmpty
+        ? updatedSavings.indexWhere(
+            (item) => _mapString(item, 'id') == accountId,
+          )
+        : updatedSavings.indexWhere(
+            (item) =>
+                _mapString(item, 'name') == _mapString(event.account, 'name') &&
+                _mapInt(item, 'amount') == _mapInt(event.account, 'amount') &&
+                _mapString(item, 'logo') == _mapString(event.account, 'logo'),
+          );
 
     if (index == -1) return;
 
@@ -2684,6 +2882,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> onBackupData(OnBackupData event, Emitter<HomeState> emit) async {
+    if (isDemoAccount(state.uuid)) {
+      emit(
+        state.copyWith(
+          status: 'error',
+          message: 'Backup is off in demo mode',
+        ),
+      );
+      return;
+    }
     if (state.isConnected) {
       try {
         FirebaseFirestore firestore = FirebaseFirestore.instance;
@@ -2824,6 +3031,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     OnRestoreData event,
     Emitter<HomeState> emit,
   ) async {
+    if (isDemoAccount(state.uuid)) {
+      emit(
+        state.copyWith(
+          status: 'error',
+          message: 'Restore is off in demo mode',
+        ),
+      );
+      return;
+    }
     try {
       emit(state.copyWith(status: 'loading', message: 'Restoring Data .... '));
 
@@ -2932,6 +3148,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     OnRestoreImportedData event,
     Emitter<HomeState> emit,
   ) async {
+    if (isDemoAccount(state.uuid)) {
+      emit(
+        state.copyWith(
+          status: 'error',
+          message: 'Restore is off in demo mode',
+        ),
+      );
+      return;
+    }
     try {
       emit(
         state.copyWith(
@@ -5282,12 +5507,28 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         '${downloadsDir.path}/ExpenseDiaries_$formattedDate.xlsx',
       );
       await file.writeAsBytes(bytes, flush: true);
-      emit(
-        state.copyWith(
-          status: 'success',
-          message: 'Excel file saved to: ${file.path}',
-        ),
-      );
+      if (Platform.isAndroid) {
+        emit(
+          state.copyWith(
+            status: 'success',
+            message: 'Excel file saved to: ${file.path}',
+          ),
+        );
+      } else {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile(
+                file.path,
+                mimeType:
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              ),
+            ],
+            subject: 'Expense Diaries export',
+          ),
+        );
+        emit(state.copyWith(status: 'success', message: 'Excel file exported'));
+      }
     } catch (e) {
       emit(
         state.copyWith(status: 'error', message: 'Failed to export Excel: $e'),

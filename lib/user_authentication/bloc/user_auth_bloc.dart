@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../auth/auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../password_hash.dart';
 
 part 'user_auth_event.dart';
 part 'user_auth_state.dart';
@@ -73,16 +74,6 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     await prefs.setString(key, encodedList);
   }
 
-  String generateToken(String email, String password) {
-    // Combine email and password
-    String combined = '$email:$password';
-
-    // Encode to base64
-    String token = base64Encode(utf8.encode(combined));
-
-    return token;
-  }
-
   FutureOr<void> onChangedStatus(
     OnChangedStatus event,
     Emitter<UserAuthState> emit,
@@ -107,11 +98,35 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
         emit(state.copyWith(status: 'error', message: message));
         return; // Exit early to avoid further processing
       }
-      var user = state.userList.firstWhere(
-        (user) =>
-            user['email'] == state.email && user['password'] == state.password,
-        orElse: () => {},
+      final index = state.userList.indexWhere(
+        (user) => user['email'] == state.email,
       );
+      var user = index == -1 ? <String, dynamic>{} : state.userList[index];
+      if (user.isEmpty || !passwordMatches(user, state.password)) {
+        emit(state.copyWith(status: 'error', message: 'Incorrect Password'));
+        return;
+      }
+      if (user['password'] != null) {
+        final secured = secureUserData(user)..remove('_docId');
+        final updatedList = List<Map<String, dynamic>>.from(state.userList)
+          ..[index] = secured;
+        await storeList(updatedList, "key-user-credentials");
+        emit(state.copyWith(userList: updatedList));
+        user = secured;
+        try {
+          final snap = await FirebaseFirestore.instance
+              .collection('key-user-credentials')
+              .where('token', isEqualTo: user['token'])
+              .get();
+          for (final doc in snap.docs) {
+            await doc.reference.set({
+              'salt': secured['salt'],
+              'passwordHash': secured['passwordHash'],
+              'password': FieldValue.delete(),
+            }, SetOptions(merge: true));
+          }
+        } catch (_) {}
+      }
 
       // Run the OS credential prompt before showing any overlay, so the
       // loader never sits behind the biometric sheet.
@@ -228,11 +243,13 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     emit(state.copyWith(status: 'loading', message: 'Signing up...'));
 
     // Generate token and update credentials list
-    String token = generateToken(state.email, state.password);
+    final String token = generateAuthToken();
+    final String salt = generatePasswordSalt();
     final Map<String, dynamic> userData = {
       "email": state.email,
       "fullName": state.fullName,
-      "password": state.password,
+      "salt": salt,
+      "passwordHash": hashPassword(state.password, salt),
       "token": token,
     };
     final updatedCredentialsList = List<Map<String, dynamic>>.from(
@@ -295,9 +312,13 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
     FetchAuthList event,
     Emitter<UserAuthState> emit,
   ) async {
-    List<Map<String, dynamic>> userList = await retrieveList(
+    final List<Map<String, dynamic>> rawList = await retrieveList(
       "key-user-credentials",
     );
+    final List<Map<String, dynamic>> userList = rawList
+        .map((user) => secureUserData(user)..remove('_docId'))
+        .toList();
+    await storeList(userList, "key-user-credentials");
     emit(state.copyWith(userList: userList, email: '', password: ''));
   }
 
@@ -351,8 +372,6 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
 
       if (user.isEmpty) {
         return "Email doesn't exist";
-      } else if (user['password'] != password) {
-        return "Incorrect Password";
       }
     }
 
@@ -417,7 +436,12 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
 
       // Map the documents to a list of maps
       List<Map<String, dynamic>> firebaseUsersList = userSnapshots.docs
-          .map((doc) => doc.data() as Map<String, dynamic>)
+          .map(
+            (doc) => <String, dynamic>{
+              ...(doc.data() as Map<String, dynamic>),
+              '_docId': doc.id,
+            },
+          )
           .toList();
 
       return firebaseUsersList;
@@ -453,17 +477,38 @@ class UserAuthBloc extends Bloc<UserAuthEvent, UserAuthState> {
           emit(state.copyWith(status: 'initial', message: 'Create An Account'));
           return;
         } else if (firebaseUserList.isNotEmpty) {
-          await storeList(firebaseUserList, "key-user-credentials");
-
+          final securedList = <Map<String, dynamic>>[];
+          for (final rawUser in firebaseUserList) {
+            final docId = rawUser['_docId']?.toString();
+            final secured = secureUserData(rawUser)..remove('_docId');
+            if (rawUser.containsKey('password') && docId != null) {
+              try {
+                await firestore
+                    .collection('key-user-credentials')
+                    .doc(docId)
+                    .set({
+                      'salt': secured['salt'],
+                      'passwordHash': secured['passwordHash'],
+                      'password': FieldValue.delete(),
+                    }, SetOptions(merge: true));
+              } catch (_) {}
+            }
+            securedList.add(secured);
+          }
+          await storeList(securedList, "key-user-credentials");
           add(FetchAuthList());
         } else if (firebaseUserList.isEmpty) {
-          // deleteCollection("key-user-credentials");
-          for (var userData in state.userList) {
+          final securedLocal = state.userList
+              .map((user) => secureUserData(user)..remove('_docId'))
+              .toList();
+          await storeList(securedLocal, "key-user-credentials");
+          for (var userData in securedLocal) {
             await firestore
                 .collection('key-user-credentials')
                 .doc() // Create a new document with a unique ID
                 .set(userData);
           }
+          add(FetchAuthList());
           return;
         }
       } catch (e) {
