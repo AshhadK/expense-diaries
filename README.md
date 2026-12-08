@@ -1,38 +1,174 @@
-# flutter_expense_app
+# 💰 Expense Diaries
 
-A new Flutter project.
+<p align="center">
+  <img src="store_assets/feature-graphic-1024x500.png" alt="Expense Diaries" width="720" />
+</p>
 
-## Updates (2026-04-05)
+<p align="center">
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter" /></a>
+  <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-%5E3.9-0175C2?logo=dart&logoColor=white" alt="Dart" /></a>
+  <a href="https://firebase.google.com"><img src="https://img.shields.io/badge/Firebase-Firestore%20%2B%20Storage-FFCA28?logo=firebase&logoColor=black" alt="Firebase" /></a>
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20Web%20%7C%20Desktop-4CAF50" alt="Platforms" />
+  <img src="https://img.shields.io/badge/License-Personal%20Use-lightgrey" alt="License" />
+</p>
 
-### Investments
-- Multiple investment institutions supported (e.g., Al Meezan + Pak Qatar) with tabs on the Investments screen.
-- Investment transfers/withdrawals no longer hardcode a single institution; investment entries are tagged for reliable classification.
-- Savings now include all investment institutions (not just the first one).
+A personal finance and expense-tracking app built with **Flutter**. Track income, expenses, wallets, bank accounts, investments, savings, gold, committees, and third-party funds — all on-device, with optional Firebase cloud backup, OCR card scanning, analytics, PDF/Excel exports, and automatic Zakat calculation.
 
-### Detailed Accounts
-- Deposits view shows all external deposits (not salary-only) and excludes internal transfers.
-- Investment-related deposits are shown as monthly combined totals (details remain in the Investments screen).
-- Entries with title "Recovered" are excluded from Detailed Accounts.
-- Deposit entries can be deleted from Detailed Accounts (swipe to delete). If needed, deletion can deduct cumulatively across multiple accounts.
+> 🔒 Transaction data is stored locally per user (SharedPreferences JSON). Firebase is used only for optional encrypted backup/restore and sync — the app works fully offline.
+>
+> 📦 Android package: `com.expense.diaries.app`
+
+---
+
+## ✨ Features
+
+### Transactions & Accounts
+- **Income / expense tracking** with category, tags, and per-account attribution
+- **Wallets & bank accounts** — add, edit, reorder, and manage multiple balances (supports common Pakistani banks, mobile wallets, cash, gold, and savings)
+- **Internal transfers** between accounts (excluded from income/expense totals)
+- **Payables & receivables** — give/take tracking with balance-aware deletion
+- **Detailed Accounts view** — month-wise deposits, expenses, and combined investment deposits
+- **Search & statements** across the full transaction history
+
+### Investments, Savings & Gold
+- **Multiple investment institutions** (e.g. Al Meezan, Pak Qatar) with per-institution tabs
+- Investment transfers/withdrawals tagged for reliable classification
+- **Savings screen** aggregating all investment institutions
+- **Gold holdings** with a live gold-rate service and per-holding valuation
+- Principal excludes profit/loss rows; auto-balance mode diffs against Total Balance
+
+### Committees (BC / Bachat)
+- Rotating savings schemes where members pay a fixed monthly instalment
+- Contributions leave an account but remain an asset — never counted as expenses
 
 ### Third-Party Funds
-- Third-party funds added (money held for other people) with per-person balance tracking and a monthly summary screen.
-- Available under Accounts: per-person list + details; Add New supports adding third-party funds.
-- Add Expense supports spending from third-party funds (optional toggle); these expenses do not impact personal expense totals.
-- Included in Backup/Restore (Firestore collections) and stored locally per user.
+- Money held for other people, tracked **per person** with its own balance
+- Monthly summary and statement per person
+- Expenses can optionally be paid from third-party funds without affecting personal totals
 
-### Auth/Startup Stability
-- Fixed startup crash/navigation loop between Login and Home on fresh installs.
+### Zakat
+- Automatic **Zakat calculator** — nisab and haawl dates computed from your own data, with no manual entry required
 
-## Getting Started
+### Cards & OCR
+- **Card scan** screen — capture a bank card or receipt and extract text with on-device ML Kit OCR
 
-This project is a starting point for a Flutter application.
+### Analytics & Reports
+- **Analytics dashboard** with charts for spending, income, and trends
+- **Budget** tracking per category
+- Export any account statement to **PDF** or **Excel**
 
-A few resources to get you started if this is your first Flutter project:
+### Security & Backup
+- **Biometric / PIN app lock** (`local_auth`) with a secure startup flow
+- Passwords stored as salted, iterated SHA-256 hashes — never in plaintext
+- **Cloud backup & restore** of all collections to Firestore + Storage
+- Automatic background sync when online
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### Extras
+- Local **notifications** for recurring entries and budget nudges
+- **Demo mode** — explore the full app with seeded sample data from the login screen
+- First-run guide and dark-blue Material 3 theme with bundled Poppins fonts
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🧱 Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Flutter (Dart SDK `^3.9`) |
+| State management | `flutter_bloc` / BLoC pattern |
+| Local storage | SharedPreferences (JSON, serialized with `json_serializable`) |
+| Cloud | Firebase Core, Cloud Firestore, Firebase Storage |
+| Fonts | `google_fonts` + bundled Poppins |
+| Charts & grids | Syncfusion (`datagrid_export`, `xlsio` for Excel export) |
+| PDF | `pdf` + `printing` |
+| OCR | `google_mlkit_text_recognition` |
+| Camera / images | `image_picker` |
+| Security | `local_auth`, `crypto` |
+| Connectivity | `connectivity_plus` |
+| Notifications | `flutter_local_notifications` |
+| Sharing / files | `share_plus`, `path_provider`, `path` |
+
+## 📁 Project Structure
+
+```
+lib/
+├── main.dart                  # App entry point (Firebase, notifications, auto-sync)
+├── splash_screen.dart         # Startup + auth/lock gate
+├── firebase_options.dart      # Firebase config (generated by flutterfire)
+├── analytics/                 # BLoC + calculator + repository + chart UI
+├── auth/                      # Auth helpers
+├── cards/                     # Card scan / OCR page
+├── constants/                 # App-wide constants (colors, sizes)
+├── custom_widgets/            # Reusable UI (dialogs, pickers, exporters…)
+├── demo/                      # Demo account with seeded sample data
+├── home/
+│   ├── bloc/                  # Home BLoC (events / states / logic)
+│   ├── gold_rate_service.dart # Live gold-rate fetching
+│   └── ui/
+│       ├── screens/           # All main screens (home, accounts, expenses,
+│       │                      # investments, gold, committee, zakat, backup…)
+│       └── widgets/           # First-run guide and shared widgets
+├── notifications/             # Local notification service
+├── sync/                      # Firebase auto-sync service
+├── user_authentication/       # Login/signup BLoC + UI + password hashing
+└── zakat/                     # Zakat calculation logic
+```
+
+**Data model:** every user's rows live in a serialized JSON store in SharedPreferences, keyed by a per-user token. Firestore collections mirror the same data for backup/restore and sync.
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Flutter SDK (Dart `^3.9.0`)
+- A Firebase project (optional — only needed for backup/sync and account list)
+
+### Install & Run
+
+```bash
+git clone https://github.com/quantumnexa/expense_diaries_final.git
+cd expense_diaries_final
+flutter pub get
+flutter run
+```
+
+### Firebase Setup (optional, for backup/sync)
+
+```bash
+flutterfire configure   # regenerates lib/firebase_options.dart
+```
+
+Enable **Firestore** and **Storage** in the Firebase console, then replace `lib/firebase_options.dart` with your project's generated file before running against your own cloud.
+
+### Build
+
+```bash
+flutter build apk --release        # Android
+flutter build appbundle --release  # Android (Play Store)
+flutter build ios --release        # iOS (macOS required)
+flutter build web                  # Web
+flutter build windows              # Windows
+```
+
+## 🧪 Tests
+
+The `test/` directory contains 30+ widget and logic tests covering accounts, investments, gold, committees, Zakat, analytics, and third-party funds.
+
+```bash
+flutter test
+```
+
+## 🎮 Demo Mode
+
+Open the app and choose **Try demo** on the login screen to explore a fully seeded demo account — no signup or Firebase credentials required. Demo data is isolated under its own token and never synced to the cloud.
+
+## 📝 Changelog Highlights
+
+- **2026-04-15** — Home cash-flow now uses the exact same calculation as Detailed Accounts; earned = all external deposits of the month, spent = real expenses only; internal transfers, investments, recovered and third-party funds correctly excluded.
+- **2026-04-05** — Multi-institution investments with tabs; third-party funds with per-person balances and monthly summary; deposits view fixes; startup crash on fresh installs resolved.
+
+## ⚠️ Notes
+
+- This is a personal finance project and does not provide financial advice.
+- `flutter_*` log files, `build/`, and local data files are ignored — do not commit them.
+
+## 📄 License
+
+Personal project — all rights reserved. Not licensed for redistribution.
